@@ -39,4 +39,16 @@ describe("ImageRow", () => {
     expect(screen.getByRole("img").parentElement?.getAttribute("data-content-default-styles")).toBe("off");
     expect(figure.querySelector("figcaption")?.closest('[data-content-default-styles="off"]')).toBeNull();
   });
+
+  test("passes its other props to the `<figure>`", () => {
+    const { container } = render(
+      <ImageRow data-content-space="loose" style={{ color: "red" }}>
+        <img src="/image.png" alt="Image" />
+      </ImageRow>,
+    );
+    const figure = container.querySelector("figure")!;
+
+    expect(figure.getAttribute("data-content-space")).toBe("loose");
+    expect(figure.style.color).toBe("red");
+  });
 });

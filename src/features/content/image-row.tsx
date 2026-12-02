@@ -1,18 +1,10 @@
 import styles from "./image-row.module.css";
 
-import type { CSSProperties, ReactNode } from "react";
+import type { ComponentProps } from "react";
 
-export function ImageRow({
-  caption,
-  style,
-  children,
-}: {
-  caption?: string;
-  style?: CSSProperties;
-  children: ReactNode;
-}) {
+export function ImageRow({ caption, children, ...props }: ComponentProps<"figure"> & { caption?: string }) {
   return (
-    <figure style={style} data-image-row>
+    <figure data-image-row {...props}>
       <div className={styles.images} data-content-default-styles="off">
         {children}
       </div>
