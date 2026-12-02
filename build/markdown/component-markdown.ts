@@ -123,7 +123,7 @@ const COMPONENT_MARKDOWN = {
   ContributionGraph: {
     // The component renders the graph from data it fetches in the browser, so its Markdown is a GitHub profile link.
     block: () => [
-      paragraphOf([{ type: "link", url: GITHUB_PROFILE_URL, children: [textNode(`${GITHUB_PROFILE_LINK_TEXT}.`)] }]),
+      paragraphOf([{ type: "link", url: GITHUB_PROFILE_URL, children: [textNode(GITHUB_PROFILE_LINK_TEXT)] }]),
     ],
   },
   CareerTimeline: {
