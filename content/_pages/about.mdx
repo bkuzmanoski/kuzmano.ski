@@ -2,12 +2,14 @@
 title: About
 description:
   Brian Kuzmanoski is a Sydney-based software designer and engineer with two
-  decades of experience, available for product design or app development work.
+  decades of experience, available for product design and software engineering
+  work.
 date: 2026-10-15
 ---
 
 import { AboutHeader } from "#/features/about/about-header.tsx";
 import { AlertButton } from "#/features/about/alert-button.tsx";
+import { ContributionGraph } from "#/features/about/contribution-graph.tsx";
 
 <AboutHeader speech="What’s up?">
   Hello,
@@ -16,12 +18,12 @@ import { AlertButton } from "#/features/about/alert-button.tsx";
 I’m **Brian Kuzmanoski**—a software designer and engineer with two decades of
 [experience](/experience).
 
-I love to [sweat the details](/work/kuzmano-ski-website). As AI makes software
-easier to build, it’s the care that goes into design and implementation that
-will [set great apps apart](/notes/building-software-with-ai).
+I love to [sweat the details](/work/kuzmano-ski). As AI makes software easier to
+build, I believe it’s that care in design and implementation that will
+[set great apps apart](/notes/building-software-with-ai-agents).
 
 <Aside label="Status">
-  Available for product design and software engineering work, in Sydney or
+  Available for product design and software engineering work in Sydney or
   remotely.
 
   [Get in touch.](/contact)
@@ -29,7 +31,7 @@ will [set great apps apart](/notes/building-software-with-ai).
 
 **Recently**, I built [Traction’s macOS app](/work/traction): an AI notetaker
 that detects meetings, transcribes calls in real time, and identifies speakers.
-It pairs a native interface with an optimised audio pipeline, built on Core
+It pairs a native user interface with an optimised audio pipeline, built on Core
 Audio and Accelerate, that keeps CPU and battery usage low during long meetings.
 
 **Previously**, I led product design at [Loopit](/work/loopit) and
@@ -46,7 +48,9 @@ _—BK_
   [GitHub](https://github.com/bkuzmanoski).
 </p>
 
-<ImageRow>
+<ContributionGraph />
+
+<ImageRow data-content-space="loose">
   ![Made on Mac OS](./button-made-on-macos.png)
 
   ![Best on any browser](./button-best-on-any-browser.png)
