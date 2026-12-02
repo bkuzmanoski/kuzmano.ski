@@ -2,6 +2,7 @@ import { StartClient } from "@tanstack/react-start/client";
 import { StrictMode, startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
 
+import { reloadOnChunkLoadFailure } from "#/lib/chunk-load-failure.ts";
 import { contentIndexOf, resolveWindow } from "#/site/windows.ts";
 
 // Preloads the entry before hydration so a Suspense boundary does not flash its fallback over SSR HTML.
@@ -27,5 +28,7 @@ function hydrate() {
     );
   });
 }
+
+reloadOnChunkLoadFailure(); // Registered before `loadInitialContent`, which imports the initial entry's body chunk.
 
 void loadInitialContent().then(hydrate);

@@ -322,6 +322,23 @@ with the following expression:
 (http.request.method eq "POST" and http.request.uri.path eq "/api/client-errors")
 ```
 
+## Caching
+
+The build emits a `_headers` file that marks content-hashed files under
+`/assets/` and `/media/` as `immutable` for a year. Because Cloudflare also
+applies `_headers` rules to 404 responses, browsers would otherwise cache a 404
+for a missing file under those paths (e.g., before a deployment reaches an edge
+location) even across reloads.
+
+A
+[Cloudflare response header transform rule](https://dash.cloudflare.com/?to=/:account/:zone/rules/transform-rules/modify-response-header)
+sets `Cache-Control` to `no-store` (using the `Set static` action) on responses
+matching the following expression:
+
+```text
+(http.response.code eq 404 and (starts_with(http.request.uri.path, "/assets/") or starts_with(http.request.uri.path, "/media/")))
+```
+
 ## Deployment
 
 A GitHub Actions workflow deploys the project whenever changes are pushed to the
