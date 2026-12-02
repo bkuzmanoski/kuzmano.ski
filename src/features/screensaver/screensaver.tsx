@@ -63,7 +63,7 @@ export function Screensaver() {
   const pressSoundHandlers = usePressSound({ defersTouchPressSound: true }); // A touch dismisses the screensaver at its `click`, so its sound waits for it.
 
   const isIdleSleepEnabled = isStartupSequenceComplete && !prefersReducedMotion && sleepState === "awake";
-  const isUp = sleepState !== "awake";
+  const isActive = sleepState !== "awake";
   const isDismissible = sleepState === "asleep";
 
   const dismissHandlers = isDismissible
@@ -73,10 +73,10 @@ export function Screensaver() {
   useIdleTimeout(SCREENSAVER_IDLE_DELAY_MS, isIdleSleepEnabled, sleepOnIdle);
 
   useEffect(() => {
-    if (isUp) {
+    if (isActive) {
       void loadKeySounds();
     }
-  }, [isUp]);
+  }, [isActive]);
 
   useEventListeners(
     "window",
@@ -89,17 +89,18 @@ export function Screensaver() {
         }
       },
     },
-    { capture: true, enabled: isUp },
+    { capture: true, enabled: isActive },
   );
 
   return (
     <div
       style={SCREENSAVER_STYLE}
-      className={cx(styles.screensaver, isUp && styles.up)}
+      className={cx(styles.screensaver, isActive && styles.active)}
       aria-hidden
       {...dismissHandlers}
     >
-      {isUp && <Flock />}
+      {isActive && <Flock />}
+      <div className={styles.safariThemeColorFix} />
     </div>
   );
 }

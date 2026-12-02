@@ -446,3 +446,25 @@
     @mixin-content;
   }
 }
+
+/* Works around an iOS Safari 27 bug that can leave the top safe-area color at an intermediate shade. When no fixed
+ * element at the top edge has a `background-color`, Safari fades the color to the page background over 100ms and can
+ * stall before finishing. An element using this mixin sets the color directly.
+ *
+ * Each full-viewport layer that should set the color needs its own element using this mixin. Once a fixed element has
+ * set the color at the top edge, Safari retains it instead of reading a full-viewport fixed element. */
+@define-mixin safari-theme-color-fix $color {
+  pointer-events: none; /* The element overlaps the top 5px of the viewport. */
+
+  position: fixed;
+  top: -7px; /* Leaves 5px inside the viewport, covering Safari's top-edge hit-test point at 4px. */
+  left: 0;
+
+  width: 100%; /* Safari ignores elements narrower than 90% of the viewport. */
+  height: 12px; /* Safari reads `background-color` only from elements taller than 10px. */
+
+  background-color: $color;
+
+  /* Hides the element. Safari ignores elements with `visibility: hidden` or `opacity` below 0.1. */
+  mask-image: linear-gradient(transparent 0 0);
+}

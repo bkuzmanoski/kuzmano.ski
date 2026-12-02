@@ -45,6 +45,8 @@ function raise() {
   return container.firstElementChild!;
 }
 
+const flockIn = (screensaver: Element) => screensaver.querySelector("canvas");
+
 function renderControlUnderneath() {
   const onKeyDown = vi.fn();
   const onKeyUp = vi.fn();
@@ -59,11 +61,11 @@ function renderControlUnderneath() {
 test("the flock is only in the DOM while the screensaver is up, and is removed when it is dismissed", () => {
   const screensaver = raise();
 
-  expect(screensaver.childElementCount).toBeGreaterThan(0);
+  expect(flockIn(screensaver)).not.toBeNull();
 
   act(wake);
 
-  expect(screensaver.childElementCount).toBe(0);
+  expect(flockIn(screensaver)).toBeNull();
 });
 
 test("the flock renders sprites after the screensaver rises", () => {
@@ -96,7 +98,7 @@ test.each([
 
   dismiss(screensaver);
 
-  expect(screensaver.childElementCount).toBe(0);
+  expect(flockIn(screensaver)).toBeNull();
 });
 
 test("a pointer move with a button pressed does not dismiss the screensaver", () => {
@@ -106,7 +108,7 @@ test("a pointer move with a button pressed does not dismiss the screensaver", ()
 
   // The screensaver stays up for the rest of a tap, so the tap's final `click` is dispatched to it rather than to what
   // is under it.
-  expect(screensaver.childElementCount).toBeGreaterThan(0);
+  expect(flockIn(screensaver)).not.toBeNull();
 });
 
 test("input before the fade-in duration has elapsed does not dismiss the screensaver", () => {
@@ -119,7 +121,7 @@ test("input before the fade-in duration has elapsed does not dismiss the screens
   fireEvent.keyDown(document, { key: "a" });
   fadeIn();
 
-  expect(screensaver.childElementCount).toBeGreaterThan(0);
+  expect(flockIn(screensaver)).not.toBeNull();
 });
 
 test("pressing the mouse button on the screensaver plays the click sound", () => {
@@ -143,7 +145,7 @@ test("a multi-touch press on the screensaver plays the click sound once, at the 
   fireEvent.click(screensaver, { detail: 1 });
 
   expect(playClickSound).toHaveBeenCalledOnce();
-  expect(screensaver.childElementCount).toBe(0);
+  expect(flockIn(screensaver)).toBeNull();
 });
 
 test("pressing a key that dismisses the screensaver plays the key down sound, and releasing it plays the key up sound once", () => {
@@ -166,7 +168,7 @@ test("a repeated key down event dismisses the screensaver without playing a key 
   fireEvent.keyDown(document, { key: "a", code: "KeyA", repeat: true });
   fireEvent.keyUp(document, { key: "a", code: "KeyA" });
 
-  expect(screensaver.childElementCount).toBe(0);
+  expect(flockIn(screensaver)).toBeNull();
   expect(playKeyDownSound).not.toHaveBeenCalled();
   expect(playKeyUpSound).not.toHaveBeenCalled();
 });

@@ -41,7 +41,7 @@
       );
   }
 
-  &.up {
+  &.active {
     pointer-events: auto;
     visibility: visible;
     opacity: 1;
@@ -51,6 +51,15 @@
 
 .flock {
   display: block;
+}
+
+/* Sets Safari's top safe-area color to the screensaver backdrop while the screensaver is active (see
+ * `safari-theme-color-fix` in `/src/mixins.css`). It inherits `visibility: hidden` from the screensaver when it is not
+ * active. */
+.safariThemeColorFix {
+  @mixin safari-theme-color-fix var(--color-screensaver-backdrop);
+
+  z-index: 1; /* Above the screensaver's `::after`. */
 }
 
 @media print {

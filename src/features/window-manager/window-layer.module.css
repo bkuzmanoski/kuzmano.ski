@@ -19,11 +19,12 @@
   min-height: 0;
   margin: 0 var(--layout-safe-area-right) var(--layout-safe-area-bottom) var(--layout-safe-area-left);
 
-  /* Safari 26+ uses the background of fixed or sticky elements near the viewport edge to fill the inset behind its
-   * toolbar (e.g., the chart in `/src/features/experience/career-timeline.module.css`). That background remains after
-   * the element scrolls out of view. Safari's hit testing ignores `pointer-events` and non-fixed, non-sticky elements,
-   * so this fixed cover absorbs the hit without receiving touches and resolves it to this host instead. At the top
-   * edge, `.safariTopEdgeColorFix` in `/src/app/desktop.module.css` sits above this cover. */
+  /* Safari 26+ sets the top and bottom safe-area colors from the topmost fixed or sticky element at each edge and
+   * retains the color after the element scrolls out of view. This transparent fixed cover intercepts Safari's hit test
+   * so sticky elements in windows (e.g., the chart in `/src/features/experience/career-timeline.module.css`) do not set
+   * the color. Safari ignores `pointer-events` during this hit test, so `pointer-events: none` lets pointer events
+   * reach the windows. At the top edge, `.safariThemeColorFix` in `/src/app/desktop.module.css` sits above this
+   * cover. */
   &::after {
     pointer-events: none;
     content: "";

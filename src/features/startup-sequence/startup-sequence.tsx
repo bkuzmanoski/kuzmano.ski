@@ -363,6 +363,7 @@ function StartupSequenceContent() {
           </div>
         </>
       )}
+      <div className={styles.safariThemeColorFix} />
     </div>
   );
 }

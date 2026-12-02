@@ -455,6 +455,14 @@
   opacity: 0;
 }
 
+/* Sets Safari's top safe-area color to the startup sequence backdrop until the sequence completes (see
+ * `safari-theme-color-fix` in `/src/mixins.css`). */
+.safariThemeColorFix {
+  @mixin safari-theme-color-fix var(--color-startup-sequence-backdrop);
+
+  z-index: 6; /* Above `.loadingContent`. */
+}
+
 @media print {
   .container {
     display: none;

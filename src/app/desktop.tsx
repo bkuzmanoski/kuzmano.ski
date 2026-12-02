@@ -44,7 +44,7 @@ export function Desktop() {
         </WindowLayer>
         <NotFoundAlert />
       </div>
-      <div className={styles.safariTopEdgeColorFix} />
+      <div className={styles.safariThemeColorFix} />
       <StartupSequence />
       <Screensaver />
     </WindowManagerProvider>
