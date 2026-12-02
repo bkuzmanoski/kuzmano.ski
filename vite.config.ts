@@ -83,6 +83,15 @@ export default defineConfig(({ command }) => {
       optimizationFailures.plugin,
     ],
     environments: {
+      ssr: {
+        build: {
+          rolldownOptions: {
+            // `workerd` treats named exports from the Worker entry as handlers. Preserve the entry's exports to prevent
+            // shared code from being exported under minified names (e.g., `$`), which breaks `wrangler dev`.
+            preserveEntrySignatures: "strict",
+          },
+        },
+      },
       client: {
         build: {
           rolldownOptions: {
