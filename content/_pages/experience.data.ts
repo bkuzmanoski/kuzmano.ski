@@ -43,11 +43,11 @@ export const EXPERIENCE: Experience = {
       start: "2019-02",
       end: "2023-10",
       summary:
-        "Sole designer on a collaborative analytics platform used by cities, property developers, and utilities to model the impact of land development decisions.",
+        "Sole designer on a collaborative urban analytics platform helping cities, property developers, and utilities model the impact of development and policy decisions.",
       highlights: [
         "Owned user research, interaction design, and UI design across the platform, working closely with engineers on front-end implementation.",
-        "Designed scenario modelling, letting planners place developments on a map, compare alternatives, and track progress through delivery.",
-        "Designed an app marketplace for extending scenarios with specialist analyses, including energy load profiles, accessibility, and emissions.",
+        "Designed live scenario modelling, letting planners map developments, compare alternatives, share visualisations with stakeholders, and adapt plans through delivery.",
+        "Designed the Kinesis app marketplace, letting teams extend scenarios with contextual data and specialist models covering energy load profiles, transport accessibility, and emissions.",
       ],
     },
     {
