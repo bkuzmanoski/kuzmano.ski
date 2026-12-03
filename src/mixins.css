@@ -217,21 +217,6 @@
   }
 }
 
-/* Where rail items stay in the flow (the complement of `content-rail-anchored`). */
-@define-mixin content-rail-unanchored {
-  @mixin content-rail-collapsed {
-    @mixin-content;
-  }
-
-  @supports not (anchor-scope: all) {
-    @mixin-content;
-  }
-
-  @media not (scripting: enabled) {
-    @mixin-content;
-  }
-}
-
 @define-mixin entry-masthead-in-rail {
   @mixin content-rail-anchored {
     /* Inline equivalent of `:--within-rail-span` from `content-body.module.css` as this mixin also expands in

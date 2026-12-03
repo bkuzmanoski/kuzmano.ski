@@ -6,12 +6,6 @@
   @mixin visually-hidden;
 }
 
-@mixin content-rail-unanchored {
-  .entry [data-content-body] > [data-rail-asides] {
-    display: none;
-  }
-}
-
 .entry [data-image-row] img {
   image-rendering: pixelated;
 }

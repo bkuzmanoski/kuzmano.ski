@@ -251,13 +251,16 @@ test("opening an entry at a fragment sets the rail clearance of the heading it n
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function boxOf(this: Element) {
     return DOMRect.fromRect({ height: this.matches("[data-rail-asides] > *") ? railAsideBottom : 0 });
   });
-  vi.spyOn(window, "getComputedStyle").mockReturnValue({
-    position: "static",
-    borderTopWidth: "0px",
-    borderBlockEndWidth: "0px",
-    marginBlockStart: "0px",
-    paddingBlockEnd: "0px",
-  } as CSSStyleDeclaration);
+  vi.spyOn(window, "getComputedStyle").mockImplementation(
+    (element) =>
+      ({
+        position: element.matches("[data-rail-asides] > *") ? "absolute" : "static",
+        borderTopWidth: "0px",
+        borderBlockEndWidth: "0px",
+        marginBlockStart: "0px",
+        paddingBlockEnd: "0px",
+      }) as CSSStyleDeclaration,
+  );
   scrollIntoViewSilently.mockImplementation((element: HTMLElement) => {
     railClearanceAtScroll = element.style.getPropertyValue("--content-body-rail-clearance");
   });
@@ -718,6 +721,18 @@ test("a rail aside without the `label` prop does not render a rail label or have
 
   expect(rail.querySelector(`.${styles.railLabel}`)).toBeNull();
   expect(rail.hasAttribute("aria-labelledby")).toBe(false);
+});
+
+test("a rail aside with the `railOnly` prop has the `data-rail-only` attribute, and one without it does not", async () => {
+  await renderContent(contentElementsFixture);
+
+  expect(screen.getByText("Fixture rail-only note.").closest("aside")!.hasAttribute("data-rail-only")).toBe(true);
+  expect(
+    screen
+      .getByText(/Fixture rail note\./)
+      .closest("aside")!
+      .hasAttribute("data-rail-only"),
+  ).toBe(false);
 });
 
 test("a footnote reference is a link to its footnote named by the footnote's number, and each repeated reference has an ID of its own", async () => {

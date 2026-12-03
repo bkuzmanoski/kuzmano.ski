@@ -209,8 +209,15 @@
     margin-block-start: var(--content-body-layout-space);
   }
 
-  & > [data-rail-asides] > * + * {
+  & > [data-rail-asides] > :where(:not([data-rail-only])) ~ * {
     margin-block-start: var(--content-body-rail-aside-gap);
+  }
+
+  /* Hide `railOnly` asides in the flow, and hide groups containing only those asides to avoid an empty margin. Keep
+   * these selectors less specific than the `content-rail-anchored` rules below, which show them in the rail. */
+  & > [data-rail-asides] > :where([data-rail-only]),
+  & > [data-rail-asides]:where(:not(:has(> :not([data-rail-only])))) {
+    display: none;
   }
 
   & > :where(h2),

@@ -16,7 +16,9 @@ const paddingBoxTopOf = (element: Element) =>
 
 function railItemBottomsIn(element: Element, body: Element): Array<number> {
   if (element.hasAttribute("data-rail-asides")) {
-    return [...element.children].map((aside) => aside.getBoundingClientRect().bottom);
+    return [...element.children].flatMap((aside) =>
+      getComputedStyle(aside).position === "absolute" ? [aside.getBoundingClientRect().bottom] : [],
+    );
   }
 
   if (element.matches(MASTHEAD_SELECTOR)) {

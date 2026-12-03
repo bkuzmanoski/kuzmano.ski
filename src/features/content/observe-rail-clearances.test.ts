@@ -7,7 +7,7 @@ const BODY_PADDING_BLOCK_END_PX = 44;
 
 const fakeComputedStyleOf = (element: Element, pseudoElement?: string | null) =>
   ({
-    position: pseudoElement ? "static" : "relative",
+    position: pseudoElement ? "static" : element.matches("[data-rail-asides] > *") ? "absolute" : "relative",
     borderTopWidth: "0px",
     borderBlockEndWidth: "0px",
     marginBlockStart: `${SPACE_BEFORE_PX}px`,
@@ -145,6 +145,29 @@ describe("observeRailClearances", () => {
     placeElement(paragraph, 0, 100);
     placeElement(group.firstElementChild!, 0, 60);
     placeElement(heading, 120, 160);
+    observeRailClearances(body);
+
+    expect(railClearancePropertyOf(heading)).toBe("");
+  });
+
+  test("ignores a rail aside in the normal flow rather than in the rail", () => {
+    const body = createBody(`
+      <p>A paragraph.</p>
+      <div data-rail-asides><aside>An aside.</aside></div>
+      <h2>A heading</h2>
+    `);
+    const [paragraph, group, heading] = body.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
+    const aside = group.firstElementChild!;
+
+    placeElement(body, 0, 500);
+    placeElement(paragraph, 0, 100);
+    placeElement(aside, 0, 250);
+    placeElement(heading, 120, 160);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudoElement) =>
+      element === aside
+        ? { ...fakeComputedStyleOf(element, pseudoElement), position: "relative" }
+        : fakeComputedStyleOf(element, pseudoElement),
+    );
     observeRailClearances(body);
 
     expect(railClearancePropertyOf(heading)).toBe("");
