@@ -3,8 +3,10 @@ import { select, selectAll } from "hast-util-select";
 import { toString } from "hast-util-to-string";
 import { CONTINUE, EXIT, visit } from "unist-util-visit";
 
+import { isRootPath } from "#/lib/content/paths.ts";
 import { documentTitle } from "#/site/metadata.ts";
 
+import type { PrerenderedDocument } from "./prerendered-document.ts";
 import type { Nodes } from "hast";
 
 const DOCUMENT_TITLE_SUFFIX = documentTitle("");
@@ -40,9 +42,14 @@ function hasSuspenseBoundaryMarkedWith(tree: Nodes, boundaryComment: string): bo
 }
 
 /** Checks prerendered HTML for the presence of required elements and fails the build if any are missing. */
-export function verifyPrerenderedDocument({ page, html }: { page: { path: string }; html: string }) {
+export function verifyPrerenderedDocument({
+  page,
+  html,
+}: {
+  page: { path: string };
+  html: string;
+}): PrerenderedDocument {
   const problems: Array<string> = [];
-  const pathSegments = page.path.split("/").filter(Boolean);
   const documentTree = fromHtml(html);
 
   if (hasSuspenseBoundaryMarkedWith(documentTree, ERRORED_SUSPENSE_BOUNDARY_COMMENT)) {
@@ -57,7 +64,7 @@ export function verifyPrerenderedDocument({ page, html }: { page: { path: string
     problems.push("the menu bar is missing");
   }
 
-  if (pathSegments.length > 0) {
+  if (!isRootPath(page.path)) {
     const title = documentTitleOf(documentTree);
     const pageTitle = title?.endsWith(DOCUMENT_TITLE_SUFFIX) ? title.slice(0, -DOCUMENT_TITLE_SUFFIX.length) : null;
     const windowTitles = windowTitlesOf(documentTree);
@@ -82,4 +89,6 @@ export function verifyPrerenderedDocument({ page, html }: { page: { path: string
   if (problems.length > 0) {
     throw new Error(`Prerendered "${page.path}" is incomplete: ${problems.join(", ")}. `);
   }
+
+  return { path: page.path, html, tree: documentTree };
 }

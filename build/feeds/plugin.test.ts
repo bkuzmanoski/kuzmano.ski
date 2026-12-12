@@ -16,9 +16,8 @@ import {
   draftEntry,
 } from "../test-utils/authored-content.ts";
 import { articleDocument, documentSource, feedMetadata, missingDocumentSource } from "../test-utils/feeds.ts";
-import { hookOf } from "../test-utils/plugin-hooks.ts";
 
-import { FEED_HEADERS_RULE, atomFeeds, feedXmlFor } from "./plugin.ts";
+import { FEED_HEADERS_RULE, feedXmlFor } from "./plugin.ts";
 
 import type { AuthoredContent } from "../content/authored-content.ts";
 
@@ -150,14 +149,3 @@ test.each(FEEDS.map(({ path }) => path))(
     });
   },
 );
-
-describe("atomFeeds", () => {
-  test("throws when the plugin's `buildApp` handler runs before prerendering captures a document, naming `tanstackStart()`", async () => {
-    const { plugin } = atomFeeds();
-    const buildApp = hookOf<(builder: unknown) => Promise<void>>(plugin, "buildApp");
-
-    await expect(
-      buildApp({ environments: { client: { config: { root: "/", build: { outDir: "dist" } } } } }),
-    ).rejects.toThrow("`tanstackStart()`");
-  });
-});

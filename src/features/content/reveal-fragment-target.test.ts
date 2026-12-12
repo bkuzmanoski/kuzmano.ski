@@ -39,4 +39,11 @@ describe("revealFragmentTarget", () => {
     expect(revealFragmentTarget(article, "#100%")).toBe(true);
     expect(scrollIntoViewSilently).toHaveBeenCalledWith(heading, { block: "start" });
   });
+
+  test("returns `false` without scrolling for a fragment without a target", () => {
+    const { article } = articleWithHeading("section");
+
+    expect(revealFragmentTarget(article, "#missing-section")).toBe(false);
+    expect(scrollIntoViewSilently).not.toHaveBeenCalled();
+  });
 });

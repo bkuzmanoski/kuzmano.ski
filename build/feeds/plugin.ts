@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 
 import { AUTHOR_NAME, CONTENT_SIGNAL, FEED_ICON, FEED_LOGO, FEED_MAX_ENTRIES, SITE_TIME_ZONE } from "#/config/site.ts";
 import { parseFrontmatter } from "#/lib/content/frontmatter.ts";
@@ -10,8 +10,8 @@ import { canonicalUrl, markdownUrl } from "#/site/metadata.ts";
 import { entryRoute } from "#/site/routes.ts";
 
 import { byNewestFirst, publishedEntries, readAuthoredContent } from "../content/authored-content.ts";
-import { CLIENT_ENVIRONMENT } from "../environments.ts";
 import { serveGeneratedFiles } from "../generated-file-middleware.ts";
+import { prerenderedDocumentPlugin } from "../prerender/prerendered-document.ts";
 
 import { articleContentOf } from "./article.ts";
 import { atomFeed } from "./atom.ts";
@@ -19,12 +19,9 @@ import { atomFeed } from "./atom.ts";
 import type { FeedEntry } from "./atom.ts";
 import type { AuthoredContent, AuthoredEntry } from "../content/authored-content.ts";
 import type { HeadersRule } from "../headers.ts";
-import type { Plugin } from "vite";
 
 export type DocumentSource = (route: string) => Promise<string | undefined>;
 export type ArticleContentCache = Map<string, Promise<string>>;
-
-type CaptureDocument = (result: { page: { path: string }; html: string }) => void;
 
 export const FEED_HEADERS_RULE: HeadersRule = {
   description: "Feeds are typed as Atom rather than as the generic XML of their .xml paths.",
@@ -108,65 +105,29 @@ export async function feedXmlFor(
   });
 }
 
-/**
- * Creates the plugin that emits an Atom feed for the site and for each collection from prerendered content, and the
- * `captureDocument` callback that records each prerendered document for it.
- *
- * `captureDocument` is called from the prerenderer's `onSuccess`, which runs before the plugin's `buildApp` handler
- * reads what it recorded. TanStack Start prerenders from a `buildApp` handler of the same order, so `vite.config.ts`
- * must list this plugin after `tanstackStart()`.
- */
-export function atomFeeds(): {
-  plugin: Plugin;
-  captureDocument: CaptureDocument;
-} {
-  const prerenderedDocuments = new Map<string, string>(); // Prerendered document HTML, keyed by route path.
-
-  const captureDocument: CaptureDocument = ({ page, html }) => {
-    prerenderedDocuments.set(page.path, html);
-  };
-
-  const plugin: Plugin = {
+/** Emits an Atom feed for the site and for each collection from prerendered HTML. */
+export function atomFeeds() {
+  return prerenderedDocumentPlugin({
     name: "kuzmano.ski:feeds",
-    enforce: "post",
-    buildApp: {
-      order: "post",
-      async handler(builder) {
-        const clientEnvironment = builder.environments[CLIENT_ENVIRONMENT];
+    readDocument: ({ html }) => html,
+    async build(prerenderedDocuments, outputDirectoryAbsolutePath) {
+      const authoredContent = readAuthoredContent();
 
-        if (!clientEnvironment) {
-          return;
-        }
+      // Every published entry was prerendered, so a route with no document means the build lost one. Emitting the feed
+      // without it would publish an entry with an empty body.
+      const documentOf: DocumentSource = (route) =>
+        prerenderedDocuments.has(route)
+          ? Promise.resolve(prerenderedDocuments.get(route))
+          : Promise.reject(new Error(`No prerendered document was captured for "${route}".`));
 
-        // The prerenderer captures at least `/`, so an empty map means this handler ran before prerendering.
-        if (prerenderedDocuments.size === 0) {
-          throw new Error(
-            "The feeds plugin ran before prerendering captured any document. List it after `tanstackStart()` in `vite.config.ts`.",
-          );
-        }
+      const articleContents: ArticleContentCache = new Map();
 
-        const outputDirectoryAbsolutePath = resolve(
-          clientEnvironment.config.root,
-          clientEnvironment.config.build.outDir,
-        );
-        const authoredContent = readAuthoredContent();
+      for (const feed of FEEDS) {
+        const feedAbsolutePath = join(outputDirectoryAbsolutePath, feed.path);
 
-        // Every published entry was prerendered, so a route with no document means the build lost one. Emitting the
-        // feed without it would publish an entry with an empty body.
-        const documentOf: DocumentSource = (route) =>
-          prerenderedDocuments.has(route)
-            ? Promise.resolve(prerenderedDocuments.get(route))
-            : Promise.reject(new Error(`No prerendered document was captured for "${route}".`));
-
-        const articleContents: ArticleContentCache = new Map();
-
-        for (const feed of FEEDS) {
-          const feedAbsolutePath = join(outputDirectoryAbsolutePath, feed.path);
-
-          await mkdir(dirname(feedAbsolutePath), { recursive: true });
-          await writeFile(feedAbsolutePath, await feedXmlFor(feed, authoredContent, documentOf, articleContents));
-        }
-      },
+        await mkdir(dirname(feedAbsolutePath), { recursive: true });
+        await writeFile(feedAbsolutePath, await feedXmlFor(feed, authoredContent, documentOf, articleContents));
+      }
     },
     configureServer(server) {
       serveGeneratedFiles(server, (requestPath, request) => {
@@ -192,7 +153,5 @@ export function atomFeeds(): {
         }));
       });
     },
-  };
-
-  return { plugin, captureDocument };
+  });
 }

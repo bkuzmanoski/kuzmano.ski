@@ -15,6 +15,7 @@ import { headersFilePlugin } from "./build/headers.ts";
 import { inlineScriptsPlugin } from "./build/inline-scripts.ts";
 import { LLMS_TXT_HEADERS_RULE } from "./build/markdown/llms-txt.ts";
 import { markdownPlugin } from "./build/markdown/plugin.ts";
+import { internalLinks } from "./build/prerender/links.ts";
 import { contentProblemsPlugin, prerenderRoutes } from "./build/prerender/routes.ts";
 import { verifyPrerenderedDocument } from "./build/prerender/verify.ts";
 import { reactCompilerOptimizationFailures, reactPlugins } from "./build/react-compiler.ts";
@@ -29,7 +30,8 @@ import { SITE_URL } from "./src/config/site.ts";
 export default defineConfig(({ command }) => {
   const optimizationFailures = reactCompilerOptimizationFailures();
   const { plugins: mediaPlugins, mediaForEntry } = contentMedia();
-  const { plugin: feedsPlugin, captureDocument } = atomFeeds();
+  const { plugin: feedsPlugin, captureDocument: captureFeedDocument } = atomFeeds();
+  const { plugin: internalLinksPlugin, captureDocument: captureLinkedDocument } = internalLinks();
 
   return {
     resolve: { tsconfigPaths: true },
@@ -73,12 +75,15 @@ export default defineConfig(({ command }) => {
           crawlLinks: false,
           autoStaticPathsDiscovery: false,
           onSuccess: (result) => {
-            verifyPrerenderedDocument(result);
-            captureDocument(result);
+            const document = verifyPrerenderedDocument(result);
+
+            captureFeedDocument(document);
+            captureLinkedDocument(document);
           },
         },
       }),
       feedsPlugin,
+      internalLinksPlugin, // After the feeds plugin, so that a link to a feed resolves.
       ...reactPlugins(optimizationFailures.logger),
       optimizationFailures.plugin,
     ],

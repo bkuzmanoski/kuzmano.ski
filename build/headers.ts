@@ -17,7 +17,7 @@ const BUILD_OUTPUT_HEADERS_RULE: Omit<HeadersRule, "pathPatterns"> = {
   headers: { "Cache-Control": IMMUTABLE_CACHE_CONTROL },
 };
 
-const HEADERS_FILE_NAME = "_headers";
+export const HEADERS_FILE_NAME = "_headers";
 
 export interface HeadersRule {
   description: string;

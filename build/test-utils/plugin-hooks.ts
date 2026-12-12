@@ -37,3 +37,12 @@ export function hookOf<THook extends (...args: never) => unknown>(plugin: Plugin
 export const throwError = (message: string): never => {
   throw new Error(message);
 };
+
+/** Runs a plugin's `buildApp` hook with a client build rooted at `root`. */
+export const buildClientApp = (plugin: Plugin, root = "/", outDir = "dist") =>
+  hookOf<(builder: unknown) => Promise<void>>(
+    plugin,
+    "buildApp",
+  )({
+    environments: { client: { config: { root, build: { outDir } } } },
+  });

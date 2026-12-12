@@ -38,9 +38,18 @@ export function sitePathPartsOf(sitePath: string): { pathname: string; search: s
   return { pathname, search, hash };
 }
 
+/** Percent-decodes a path or fragment, preserving the original value for malformed escapes. */
+export function decodedUrlComponent(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export type LinkDestination = "fragment" | "site" | "file" | "external" | "other";
 
-const WEB_PROTOCOLS = new Set(["http:", "https:"]);
+export const WEB_PROTOCOLS = new Set(["http:", "https:"]);
 
 export function linkDestinationOf(href: string): LinkDestination {
   if (href.startsWith("#")) {
