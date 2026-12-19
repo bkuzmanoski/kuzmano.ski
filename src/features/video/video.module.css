@@ -135,6 +135,13 @@
 @media print {
   .video {
     border: none;
+
+    /* Chrome paints an absolutely positioned grid item at the top of the first sheet. The `<video>` shows the same
+     * poster until it renders a frame, so the overlay is not needed. Nested under `.video` to override the content
+     * body's `img` display regardless of stylesheet load order. */
+    & > .poster {
+      display: none;
+    }
   }
 
   .controls {
