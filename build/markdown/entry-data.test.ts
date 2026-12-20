@@ -15,8 +15,8 @@ import { CONTENT_DIRECTORY_PATH, fromContent, fromRoot } from "../paths.ts";
 
 import { entryDataModuleReaderThrough, readEntryDataExports, readEntryDataModule } from "./entry-data.ts";
 
-import type { EntryDataModule } from "./entry-data.ts";
 import type { ContentNode } from "../content/markup/tree.ts";
+import type { EntryDataModule } from "./entry-data.ts";
 import type { ViteDevServer } from "vite";
 
 const ENTRY_ABSOLUTE_PATH = fromContent("collection/entry.mdx");

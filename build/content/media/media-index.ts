@@ -20,11 +20,11 @@ import {
 import { authoredRendition, imageDerivativeRendition } from "./renditions.ts";
 import { createMediaFileReader } from "./resolved-media.ts";
 
+import type { MediaReference } from "../markup/media-references.ts";
+import type { MediaForReference } from "../markup/media-rewrite.ts";
 import type { AuthoredEntryMedia, AuthoredVideo } from "./authored-media.ts";
 import type { MediaRendition } from "./renditions.ts";
 import type { MediaFileReader } from "./resolved-media.ts";
-import type { MediaReference } from "../markup/media-references.ts";
-import type { MediaForReference } from "../markup/media-rewrite.ts";
 
 export interface MediaIndex {
   coverImages: Record<EntryKey, CoverImage>;

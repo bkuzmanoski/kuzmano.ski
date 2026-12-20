@@ -21,10 +21,10 @@ import { markdownTokenCountsPlugin } from "./markdown-token-counts.ts";
 import { markdownRendererFor } from "./markdown.ts";
 import { estimatedTokenCountIn, estimatedTokenCountsOf } from "./token-count.ts";
 
-import type { EntryDataModuleReader } from "./entry-data.ts";
-import type { MarkdownTokenCounts } from "./token-count.ts";
 import type { AuthoredContent } from "../content/authored-content.ts";
 import type { MediaForEntry } from "../content/markup/media-rewrite.ts";
+import type { EntryDataModuleReader } from "./entry-data.ts";
+import type { MarkdownTokenCounts } from "./token-count.ts";
 import type { Plugin } from "vite";
 
 interface RenderedMarkdown {

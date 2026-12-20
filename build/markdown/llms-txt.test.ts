@@ -18,8 +18,8 @@ import { hookOf } from "../test-utils/plugin-hooks.ts";
 
 import { llmsTxtFor, llmsTxtPlugin } from "./llms-txt.ts";
 
-import type { MarkdownTokenCounts } from "./token-count.ts";
 import type { ContextHook } from "../test-utils/plugin-hooks.ts";
+import type { MarkdownTokenCounts } from "./token-count.ts";
 
 vi.mock("#/config/content.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof contentConfig>()),

@@ -16,9 +16,9 @@ import { prerenderedDocumentPlugin } from "../prerender/prerendered-document.ts"
 import { articleContentOf } from "./article.ts";
 import { atomFeed } from "./atom.ts";
 
-import type { FeedEntry } from "./atom.ts";
 import type { AuthoredContent, AuthoredEntry } from "../content/authored-content.ts";
 import type { HeadersRule } from "../headers.ts";
+import type { FeedEntry } from "./atom.ts";
 
 export type DocumentSource = (route: string) => Promise<string | undefined>;
 export type ArticleContentCache = Map<string, Promise<string>>;

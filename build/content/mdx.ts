@@ -103,5 +103,10 @@ export function mdxCompileOptionsFor({
 
 export const mdxPlugin = (options: MDXOptions = {}): Plugin => ({
   enforce: "pre",
-  ...mdx(mdxCompileOptionsFor(options)),
+  // Rollup's `SourceMapInput` includes `IndexSourceMap`, which Rolldown's does not, so the Rollup plugin type does not
+  // satisfy Vite's. The assertion holds because `transform` either omits the map or returns one from
+  // `SourceMapGenerator`, which never produces an index map.
+  //
+  // TODO: Remove this once Vite's plugin type is compatible with Rollup's `SourceMapInput`.
+  ...(mdx(mdxCompileOptionsFor(options)) as Plugin),
 });

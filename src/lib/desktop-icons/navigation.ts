@@ -1,5 +1,5 @@
-import type { IconPlacement } from "./icon.ts";
 import type { ArrowKey } from "../keys.ts";
+import type { IconPlacement } from "./icon.ts";
 
 const OFF_AXIS_DISTANCE_WEIGHT = 2; // Penalizes off-axis icons during arrow-key navigation.
 

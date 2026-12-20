@@ -15,9 +15,9 @@ import { RESOLVED_MARKDOWN_TOKEN_COUNTS_MODULE_ID } from "./markdown-token-count
 import { markdownPlugin } from "./plugin.ts";
 import { estimatedTokenCountIn } from "./token-count.ts";
 
-import type * as entryDataModule from "./entry-data.ts";
 import type * as authoredContentModule from "../content/authored-content.ts";
 import type { ContextHook, LoadHook } from "../test-utils/plugin-hooks.ts";
+import type * as entryDataModule from "./entry-data.ts";
 import type { Plugin } from "vite";
 
 const PAGE_MARKDOWN = "# A title\n\nA Markdown representation.\n";

@@ -2,8 +2,8 @@ import { API_ROUTES } from "#/api-routes.ts";
 
 import { postSubmission } from "../forms/client.ts";
 
-import type { Membership, WaitlistFields } from "./membership.ts";
 import type { InvalidResult } from "../forms/client.ts";
+import type { Membership, WaitlistFields } from "./membership.ts";
 
 const TOO_MANY_LISTS = "You’ve tried to join too many lists. Try again later.";
 const UNAVAILABLE = "The waitlist couldn’t be joined. Try again later.";

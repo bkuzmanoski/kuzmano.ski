@@ -4,8 +4,8 @@ import { hookOf } from "../test-utils/plugin-hooks.ts";
 
 import { RESOLVED_MARKDOWN_TOKEN_COUNTS_MODULE_ID, markdownTokenCountsPlugin } from "./markdown-token-counts.ts";
 
-import type { MarkdownTokenCounts } from "./token-count.ts";
 import type { LoadHook, ResolveIdHook } from "../test-utils/plugin-hooks.ts";
+import type { MarkdownTokenCounts } from "./token-count.ts";
 
 const MODULE_ID = "virtual:markdown-token-counts";
 const TOKEN_COUNTS: MarkdownTokenCounts = { "/page.md": 607, "/collection.md": 145 };

@@ -11,9 +11,9 @@ import { byNewestFirst, publishedEntries } from "../content/authored-content.ts"
 import { markdownRendererFor } from "./markdown.ts";
 import { asOneLine, listOf, markdownFrom, paragraphOf, textNode, textParagraph } from "./nodes.ts";
 
+import type { AuthoredContent, AuthoredEntry } from "../content/authored-content.ts";
 import type { EntryDataModuleReader } from "./entry-data.ts";
 import type { MarkdownRenderer } from "./markdown.ts";
-import type { AuthoredContent, AuthoredEntry } from "../content/authored-content.ts";
 
 interface MarkdownFile {
   path: string;

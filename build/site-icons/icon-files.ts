@@ -1,8 +1,8 @@
 import sharp from "sharp";
 import ico from "sharp-ico";
 
-import type { Artwork } from "./artwork.ts";
 import type { Palette } from "../stylesheet/palette.ts";
+import type { Artwork } from "./artwork.ts";
 
 export interface ManifestIcon {
   sizes: string;

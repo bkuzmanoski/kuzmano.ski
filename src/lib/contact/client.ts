@@ -4,8 +4,8 @@ import { postSubmission } from "../forms/client.ts";
 import { isRecord } from "../guards.ts";
 import { SESSION_STORAGE, readStored, writeStored } from "../storage.ts";
 
-import type { ContactFields } from "./message.ts";
 import type { InvalidResult } from "../forms/client.ts";
+import type { ContactFields } from "./message.ts";
 
 export const CONTACT_EMAIL_ADDRESS_STORAGE_KEY = "contact-email-address";
 

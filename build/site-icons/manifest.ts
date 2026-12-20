@@ -1,7 +1,7 @@
 import { AUTHOR_NAME, SITE_NAME } from "#/config/site.ts";
 
-import type { IconFile, ManifestIcon } from "./icon-files.ts";
 import type { Palette } from "../stylesheet/palette.ts";
+import type { IconFile, ManifestIcon } from "./icon-files.ts";
 
 export const WEB_APP_MANIFEST_FILE_NAME = "manifest.json";
 export const WEB_APP_MANIFEST_MEDIA_TYPE = "application/manifest+json";

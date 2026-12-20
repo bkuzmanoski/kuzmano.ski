@@ -7,8 +7,8 @@ import { useTimer } from "../hooks/use-timer.ts";
 import { isPrimaryPress } from "../press/press.ts";
 import { useMousePressStart } from "../press/use-mouse-press-start.ts";
 
-import type { OpeningPress } from "./use-menu-interaction.ts";
 import type { Position } from "../geometry.ts";
+import type { OpeningPress } from "./use-menu-interaction.ts";
 
 export const LONG_PRESS_DURATION_MS = 500;
 

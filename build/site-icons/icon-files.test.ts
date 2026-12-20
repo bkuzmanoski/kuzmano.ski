@@ -4,9 +4,9 @@ import { expect, test } from "vitest";
 import { readArtwork } from "./artwork.ts";
 import { iconFilesFrom } from "./icon-files.ts";
 
+import type { Palette } from "../stylesheet/palette.ts";
 import type { Artwork } from "./artwork.ts";
 import type { IconFile } from "./icon-files.ts";
-import type { Palette } from "../stylesheet/palette.ts";
 
 // Black monogram on white so decoded pixels are monogram, backdrop, or antialiasing; distinct dark foreground ensures
 // `favicon.svg` cannot satisfy scheme assertions by repeating one fill.

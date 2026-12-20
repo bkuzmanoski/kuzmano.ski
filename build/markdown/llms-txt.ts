@@ -13,10 +13,10 @@ import { generatedFilesPlugin } from "../generated-file-middleware.ts";
 
 import { asOneLine, listOf, markdownFrom, paragraphOf, textNode, textParagraph } from "./nodes.ts";
 
-import type { MarkdownTokenCounts } from "./token-count.ts";
 import type { AuthoredContent, AuthoredEntry } from "../content/authored-content.ts";
 import type { ContentNode } from "../content/markup/tree.ts";
 import type { HeadersRule } from "../headers.ts";
+import type { MarkdownTokenCounts } from "./token-count.ts";
 import type { Plugin, ViteDevServer } from "vite";
 
 const PAGES_SECTION_HEADING = "Pages";

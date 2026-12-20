@@ -11,8 +11,8 @@ import { ENTRY_ABSOLUTE_PATH, MEDIA_FILE_HASH } from "../test-utils/media.ts";
 
 import { markdownRendererFor } from "./markdown.ts";
 
-import type { EntryDataModule } from "./entry-data.ts";
 import type { MediaForEntry } from "../content/markup/media-rewrite.ts";
+import type { EntryDataModule } from "./entry-data.ts";
 
 const ENTRY_URL = "https://example.com/collection/entry";
 const FRONTMATTER = `---

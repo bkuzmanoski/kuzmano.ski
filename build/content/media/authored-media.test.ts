@@ -8,8 +8,8 @@ import { mediaReferencesInSource } from "../markup/media-references.ts";
 
 import { authoredMediaIn, mediaReferenceProblems } from "./authored-media.ts";
 
-import type { AuthoredEntryMedia } from "./authored-media.ts";
 import type { ContentDirectoryListing } from "../listing.ts";
+import type { AuthoredEntryMedia } from "./authored-media.ts";
 
 const directoryListing = (overrides: Partial<ContentDirectoryListing> = {}): ContentDirectoryListing => ({
   directoryName: "collection",

@@ -23,11 +23,11 @@ import { remarkAuthoredLists } from "./lists.ts";
 import { MARKDOWN_SERIALIZER_OPTIONS, paragraphOf, textNode, textParagraph } from "./nodes.ts";
 import { remarkAuthoredTables } from "./tables.ts";
 
-import type { MarkdownContext } from "./component-markdown.ts";
-import type { EntryDataExport, EntryDataModuleReader } from "./entry-data.ts";
 import type { CodeFenceAttributeName } from "../content/markup/code-fence-attributes.ts";
 import type { MediaForEntry } from "../content/markup/media-rewrite.ts";
 import type { ContentNode, ContentParent, EntryVFile } from "../content/markup/tree.ts";
+import type { MarkdownContext } from "./component-markdown.ts";
+import type { EntryDataExport, EntryDataModuleReader } from "./entry-data.ts";
 
 // Converts an entry's MDX source to the Markdown representation a user is served at its `.md` URL.
 

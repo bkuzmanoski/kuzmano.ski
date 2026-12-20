@@ -8,8 +8,8 @@ import { isJsxElement, stringAttributeOf } from "../content/markup/tree.ts";
 import { experienceMarkdownNodesFrom } from "./experience.ts";
 import { paragraphOf, textNode, textParagraph } from "./nodes.ts";
 
-import type { EntryDataExport } from "./entry-data.ts";
 import type { ContentNode } from "../content/markup/tree.ts";
+import type { EntryDataExport } from "./entry-data.ts";
 
 // Fallback Markdown for React components and HTML elements in an entry.
 

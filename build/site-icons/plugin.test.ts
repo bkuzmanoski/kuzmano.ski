@@ -7,9 +7,9 @@ import { hookOf } from "../test-utils/plugin-hooks.ts";
 
 import { siteIconsPlugin } from "./plugin.ts";
 
+import type { ContextHook } from "../test-utils/plugin-hooks.ts";
 import type { IconFile } from "./icon-files.ts";
 import type * as manifestModule from "./manifest.ts";
-import type { ContextHook } from "../test-utils/plugin-hooks.ts";
 
 const { iconFilesFrom } = vi.hoisted(() => ({ iconFilesFrom: vi.fn<() => Promise<Array<IconFile>>>() }));
 

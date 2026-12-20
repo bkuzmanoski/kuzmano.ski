@@ -21,9 +21,9 @@ import { contentMediaProblemReport, renditionSizeProblems } from "./problems.ts"
 import { rootRelativePathOf } from "./renditions.ts";
 import { createMediaFileReader } from "./resolved-media.ts";
 
-import type { MediaIndex } from "./media-index.ts";
 import type { HeadersRule } from "../../headers.ts";
 import type { MediaForEntry } from "../markup/media-rewrite.ts";
+import type { MediaIndex } from "./media-index.ts";
 import type { Logger, Plugin } from "vite";
 
 const MEDIA_PATH_PREFIX = mediaRoute("");

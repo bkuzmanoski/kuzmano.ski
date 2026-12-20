@@ -12,10 +12,10 @@ import {
   entryKeysIn,
 } from "./entry-body-chunks.ts";
 
+import type { LoadHook } from "../test-utils/plugin-hooks.ts";
 import type { BundledChunk } from "./entry-body-chunks.ts";
 import type * as listing from "./listing.ts";
 import type { ContentListing } from "./listing.ts";
-import type { LoadHook } from "../test-utils/plugin-hooks.ts";
 import type { Plugin } from "vite";
 
 vi.mock("./listing.ts", async (importOriginal) => ({
