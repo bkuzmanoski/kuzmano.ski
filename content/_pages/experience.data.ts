@@ -15,12 +15,13 @@ export const EXPERIENCE: Experience = {
       start: "2025-07",
       end: "2026-06",
       summary:
-        "Sole engineer on Traction’s macOS app, an AI notetaker that detects meetings, transcribes calls in real time, and identifies speakers.",
+        "Designed and built Traction’s macOS app, an AI notetaker that transcribes meetings without a bot joining the call. I was the app’s sole engineer.",
       highlights: [
-        "Built the native macOS app in Swift, SwiftUI, and AppKit, along with a React and TypeScript onboarding flow connecting it to Traction’s web platform.",
-        "Wrote a real-time audio pipeline on Core Audio and Accelerate that keeps CPU and battery usage low during long meetings.",
-        "Added live transcription and speaker identification with Apple’s on-device Speech and Foundation Models frameworks.",
-        "Set up the release pipeline across alpha, development, and production channels, including automatic updates.",
+        "Built the native interface in SwiftUI and AppKit, and the onboarding flow in React and TypeScript.",
+        "Developed a real-time audio pipeline using Core Audio and Accelerate, keeping CPU and battery usage low during long meetings.",
+        "Built a filter to remove duplicate speech from transcripts when the microphone picked up other participants through the computer’s speakers.",
+        "Integrated on-device transcription and speaker identification using Apple’s Speech and Foundation Models frameworks.",
+        "Automated code signing, notarisation, packaging, and distribution across three release channels, including in-app updates.",
       ],
     },
     {
@@ -29,11 +30,11 @@ export const EXPERIENCE: Experience = {
       disciplines: ["product-design"],
       start: "2024-06",
       end: "2025-01",
-      summary: "Led product design for a car subscription platform used by carmakers and car dealerships.",
+      summary: "Led product design for a car subscription platform used by manufacturers and dealerships.",
       highlights: [
-        "Helped define the new app architecture and design system for Loopit 2.0, a major functional and usability upgrade to the platform.",
-        "Designed back-office software for asset and bookings management alongside a white-labelled customer site for browsing and booking cars, including identity verification and payment integrations.",
-        "Led stakeholder workshops with Porsche Cars North America—the new platform’s launch partner—to define requirements and design their car subscription offering end to end.",
+        "Defined the new information architecture and design system for Loopit 2.0.",
+        "Designed tools for managing vehicles and bookings, alongside a customer-facing website for browsing cars, verifying identity, and arranging payment.",
+        "Worked with Porsche Cars North America, Loopit 2.0’s launch partner, to design its car subscription service.",
       ],
     },
     {
@@ -43,11 +44,11 @@ export const EXPERIENCE: Experience = {
       start: "2019-02",
       end: "2023-10",
       summary:
-        "Sole designer on a collaborative urban analytics platform helping cities, property developers, and utilities model the impact of development and policy decisions.",
+        "Sole designer at Kinesis, where urban planners, property developers, and utilities modelled the impact of proposed developments and policy changes.",
       highlights: [
-        "Owned user research, interaction design, and UI design across the platform, working closely with engineers on front-end implementation.",
-        "Designed live scenario modelling, letting planners map developments, compare alternatives, share visualisations with stakeholders, and adapt plans through delivery.",
-        "Designed the Kinesis app marketplace, letting teams extend scenarios with contextual data and specialist models covering energy load profiles, transport accessibility, and emissions.",
+        "Conducted user research, designed the interface, and worked closely with engineers on its implementation.",
+        "Designed tools for mapping proposed developments, comparing scenarios, and sharing the results with collaborators.",
+        "Designed a marketplace for specialist modelling tools, including energy demand, transport accessibility, and emissions models.",
       ],
     },
     {
@@ -59,9 +60,9 @@ export const EXPERIENCE: Experience = {
       summary:
         "Lead designer on a ten-person team that built a new platform to help businesses prepare for capital raises and M&A.",
       highlights: [
-        "Shipped an MVP in four months, onboarding early users alongside customer success and iterating on their feedback.",
+        "Launched the first version in four months. Worked alongside the customer success team to onboard early users and refine the product.",
         "Worked with the design system team to refresh Ansarada’s visual style and overhaul core components.",
-        "Helped move Ansarada from one-off transactions towards recurring revenue; the company raised $24 million following launch.",
+        "Ansarada used the platform to help prepare for its own $24 million capital raise.",
       ],
     },
     {
@@ -73,8 +74,8 @@ export const EXPERIENCE: Experience = {
       summary:
         "Designed responsive web templates and iOS and Android app features for a car marketplace and news site.",
       highlights: [
-        "Redesigned onboarding for the iOS and Android apps, doubling the share of users who granted location access.",
-        "Validated changes through A/B testing, balancing UX improvements against SEO, ad visibility, and page views per session.",
+        "Redesigned mobile app onboarding, doubling the share of users who granted location access.",
+        "A/B tested design changes to measure their effect on search traffic, ad visibility, and page views per session.",
       ],
     },
     {
@@ -86,7 +87,7 @@ export const EXPERIENCE: Experience = {
       summary: "Designed the web interface for an open marketplace where organisations exchange data securely.",
       highlights: [
         "Interviewed data managers, analysts, and consultants to define the initial product scope.",
-        "Turned a hands-on, assisted workflow into a self-serve marketplace, clearing the way for the platform’s public launch.",
+        "Designed a self-service marketplace where customers could explore datasets without one-on-one help from Data Republic staff.",
       ],
     },
     {
@@ -96,10 +97,10 @@ export const EXPERIENCE: Experience = {
       start: "2015-06",
       end: "2016-04",
       summary:
-        "Lead designer for a tele-ophthalmology service where kiosks scan patients’ eyes for remote review by specialists, later trialled across Australia and the UK.",
+        "Led design for an eye screening service trialled in Australia and the UK. Patients had their eyes scanned at a kiosk and a specialist reviewed the results remotely.",
       highlights: [
         "Designed the iPad app for patient registration, the web-based scan review tool for specialists, and the eye health report sent to patients.",
-        "Interviewed optometrists, orthoptists, and ophthalmologists to make clinical scan results clear to patients.",
+        "Worked with eye care specialists to explain scan results to patients, including how urgently they needed to seek treatment.",
       ],
     },
     {
@@ -109,10 +110,10 @@ export const EXPERIENCE: Experience = {
       start: "2015-03",
       end: "2015-06",
       summary:
-        "Led design on Tigerspike’s engagement with SAI Global, helping consolidate digital channels across its business units.",
+        "Led the redesign of SAI Global’s website, bringing together thousands of pages of content from across its business units.",
       highlights: [
         "Ran workshops with 33 stakeholders across Australia, the UK, and the US to define a digital strategy and project roadmap.",
-        "Defined the information architecture for a responsive website redesign consolidating thousands of pages of legacy content.",
+        "Designed an information architecture that allowed existing content to be migrated in stages.",
       ],
     },
     {
@@ -122,7 +123,7 @@ export const EXPERIENCE: Experience = {
       start: "2013-09",
       end: "2014-08",
       summary:
-        "Data solution architect on a major SAP implementation program, later leading a 23-person team of business analysts and developers from design into delivery. Defined the migration approach and governance processes for moving operational data off legacy systems.",
+        "Defined how operational data would be migrated from legacy systems to SAP. Later led the team of 23 business analysts and developers responsible for the migration.",
     },
     {
       title: "Technology Consultant",
@@ -131,7 +132,7 @@ export const EXPERIENCE: Experience = {
       start: "2012-02",
       end: "2013-09",
       summary:
-        "Consulted on data migration, integration, and governance for enterprise and government clients—including Australia Post, Origin Energy, and the Department of Human Services—and led data migration across 17 hospital and health services at Queensland Health.",
+        "Advised government and enterprise clients on data migration, integration, and governance. Led data migration across 17 hospital and health services at Queensland Health.",
     },
     {
       title: "Solution Developer",
@@ -140,7 +141,7 @@ export const EXPERIENCE: Experience = {
       start: "2011-06",
       end: "2011-12",
       summary:
-        "Built bespoke web, desktop, and embedded software for retail, shipping, and logistics clients from requirements through delivery. Designed and developed the administration and monitoring app for Festival Payments, a platform for managing vending machines across New Zealand.",
+        "Built web, desktop, and embedded software for retail and logistics clients, including a system for monitoring vending machines across New Zealand.",
     },
     {
       title: "Technology Consultant",
@@ -149,7 +150,7 @@ export const EXPERIENCE: Experience = {
       start: "2010-02",
       end: "2011-06",
       summary:
-        "Consulted on enterprise information management and systems integration for public-sector clients. Co-led HR and payroll data migration for over 8,000 employees during the merger of eight councils into Auckland Council.",
+        "Co-led the migration of HR and payroll data for more than 8,000 employees when eight councils merged to form Auckland Council.",
     },
     {
       title: "Software Developer",
@@ -158,7 +159,7 @@ export const EXPERIENCE: Experience = {
       start: "2008-12",
       end: "2009-12",
       summary:
-        "Designed and built web software for a customer experience agency. Single-handedly built version 1.0 of Customer Monitor—an NPS survey and analytics platform later used by hundreds of businesses across Australia and New Zealand—and an interactive dashboard for a quarterly national survey.",
+        "Designed and built the first version of Customer Monitor, a customer feedback platform later used by hundreds of businesses across Australia and New Zealand. Also built an interactive dashboard for a quarterly national survey.",
     },
     {
       title: "Systems Developer",
@@ -167,7 +168,7 @@ export const EXPERIENCE: Experience = {
       start: "2007-11",
       end: "2008-03",
       summary:
-        "Developed mobile device software for an integrated public transport ticketing system, covering encryption, GPS, text-to-speech, and over-the-air data transfer.",
+        "Developed software for mobile ticketing devices, including GPS, encryption, text-to-speech, and over-the-air data transfer.",
     },
   ],
 };
