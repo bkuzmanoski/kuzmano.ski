@@ -50,7 +50,7 @@ test("a document emits a `describedby` link to `/llms.txt`", () => {
   expect(links).toContainEqual({ rel: "describedby", href: canonicalUrl(LLMS_TXT_PATH) });
 });
 
-test("a document with body chunks links each of their stylesheets, at a precedence after the site's stylesheets, and preloads each of their modules", () => {
+test("a document with body chunks links each of their stylesheets, at a precedence after the site's stylesheets, and preloads each of their modules at low priority", () => {
   const bodyChunks = {
     moduleUrls: ["/assets/entry.js", "/assets/entry.module.js"],
     stylesheetUrls: ["/assets/entry.css", "/assets/entry.module.css"],
@@ -60,8 +60,8 @@ test("a document with body chunks links each of their stylesheets, at a preceden
   expect(links.filter((link) => link.rel === "stylesheet" || link.rel === "modulepreload")).toEqual([
     { rel: "stylesheet", href: "/assets/entry.css", precedence: "entry" },
     { rel: "stylesheet", href: "/assets/entry.module.css", precedence: "entry" },
-    { rel: "modulepreload", href: "/assets/entry.js" },
-    { rel: "modulepreload", href: "/assets/entry.module.js" },
+    { rel: "modulepreload", href: "/assets/entry.js", fetchPriority: "low" },
+    { rel: "modulepreload", href: "/assets/entry.module.js", fetchPriority: "low" },
   ]);
 });
 

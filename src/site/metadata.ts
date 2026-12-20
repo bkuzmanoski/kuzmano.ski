@@ -82,7 +82,13 @@ export function documentHead({
         href,
         precedence: "entry", // The React precedence for entry stylesheets, ensuring their rules follow and override the site's default styles after navigation.
       })),
-      ...(bodyChunks?.moduleUrls ?? []).map((href) => ({ rel: "modulepreload", href })),
+      ...(bodyChunks?.moduleUrls ?? []).map((href) => ({
+        rel: "modulepreload",
+        href,
+        // Match the router's script preload priority (`getScriptPreloadAttrs` in `@tanstack/router-core`). These
+        // modules depend on those preloaded chunks, so prioritize first-paint fonts and stylesheets instead.
+        fetchPriority: "low" as const,
+      })),
       ...(markdownRepresentationPath
         ? [
             {
