@@ -7,13 +7,19 @@ import type { ReactElement } from "react";
 const contextRouter = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
 
 /**
- * Renders `ui` in router context, for a component that contains links without routing to a match. The context is the
- * testing library's `wrapper`, so `rerender` renders in the same context.
+ * Renders `ui` in router context, for a component that contains links or reads the location without routing to a match.
+ * The context is the testing library's `wrapper`, so `rerender` renders in the same context. With `path`, the context
+ * is a router of its own, located at `path`.
  *
  * Note: Where a link leads is covered by the suites using `renderRoute` from `./router`, which mounts the real route
  * tree.
  */
-export const renderInRouterContext = (ui: ReactElement) =>
-  render(ui, {
-    wrapper: ({ children }) => <RouterContextProvider router={contextRouter}>{children}</RouterContextProvider>,
+export function renderInRouterContext(ui: ReactElement, path?: string) {
+  const router =
+    path === undefined
+      ? contextRouter
+      : createRouter({ routeTree: createRootRoute(), history: createMemoryHistory({ initialEntries: [path] }) });
+  return render(ui, {
+    wrapper: ({ children }) => <RouterContextProvider router={router}>{children}</RouterContextProvider>,
   });
+}

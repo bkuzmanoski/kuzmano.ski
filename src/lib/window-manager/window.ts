@@ -9,12 +9,6 @@ export interface WindowIdRegistry {}
 
 export type WindowId = Extract<keyof WindowIdRegistry, string>;
 
-export interface Destination {
-  type: WindowId;
-  title: string;
-  route: string;
-}
-
 export type WindowRecord<T> = Partial<Record<WindowId, T>>;
 
 export interface WindowContent {

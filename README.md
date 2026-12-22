@@ -213,9 +213,11 @@ mark it `renders: "inline"`.
 
 #### Markdown
 
-Published entries and collections are also available as Markdown.
+The root path, published entries, and collections are also available as
+Markdown.
 
 ```text
+/index.md # The root path, with the same contents as `/llms.txt`.
 /<page>.md
 /<collection>/<entry>.md
 /<collection>.md # An index of published entries.

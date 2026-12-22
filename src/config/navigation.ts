@@ -7,15 +7,20 @@ export type DestinationId = PageSlug | CollectionSegment | "contact";
 
 export type DestinationSpec =
   | { type: "entry"; route: `/${PageSlug}` }
-  | { type: "collection"; route: `/${CollectionSegment}`; title: string }
-  | { type: "contact"; route: string; title: string };
+  | { type: "collection"; route: `/${CollectionSegment}`; title: string; description: string }
+  | { type: "contact"; route: string; title: string; description: string };
 
 export const DESTINATION_SPECS = {
   about: { type: "entry", route: "/about" },
   experience: { type: "entry", route: "/experience" },
-  work: { type: "collection", route: "/work", title: COLLECTIONS.work.title },
-  notes: { type: "collection", route: "/notes", title: COLLECTIONS.notes.title },
-  contact: { type: "contact", route: FEATURE_ROUTE_SPECS.contact.route, title: FEATURE_ROUTE_SPECS.contact.title },
+  work: { type: "collection", route: "/work", ...COLLECTIONS.work },
+  notes: { type: "collection", route: "/notes", ...COLLECTIONS.notes },
+  contact: {
+    type: "contact",
+    route: FEATURE_ROUTE_SPECS.contact.route,
+    title: FEATURE_ROUTE_SPECS.contact.title,
+    description: FEATURE_ROUTE_SPECS.contact.description,
+  },
 } as const satisfies Record<DestinationId, DestinationSpec>;
 
 /**

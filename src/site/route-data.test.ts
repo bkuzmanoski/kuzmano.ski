@@ -88,6 +88,15 @@ test("an entry exposes its cover image, or `null` when it does not have one", as
   expect((await loadCollectionEntry("draft-entry")).coverImage).toBeNull();
 });
 
+test("an entry exposes its date as `datePublished`", async () => {
+  const { date } = collections.get("collection")!.frontmatterOf("published")!;
+  expect((await loadCollectionEntry("published")).datePublished).toBe(date);
+});
+
+test("a page does not expose `datePublished`", async () => {
+  expect((await loadSegment(DECLARED_PAGE_SLUG)).datePublished).toBeUndefined();
+});
+
 test("an entry exposes its Markdown representation path", async () => {
   expect((await loadCollectionEntry("published")).markdownRepresentationPath).toBe("/collection/published.md");
 });

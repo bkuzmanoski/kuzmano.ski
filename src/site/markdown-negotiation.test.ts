@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { isMarkdownPath, markdownRepresentationPathFor, prefersMarkdown } from "./markdown-negotiation.ts";
+import {
+  ROOT_MARKDOWN_PATH,
+  isMarkdownPath,
+  markdownRepresentationPathFor,
+  prefersMarkdown,
+} from "./markdown-negotiation.ts";
 
 const BROWSER_ACCEPT_HEADER = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
 
@@ -46,6 +51,11 @@ describe("markdownRepresentationPathFor", () => {
   test.each([
     ["the site root", "/"],
     ["an empty path", ""],
+  ])("%s resolves to `ROOT_MARKDOWN_PATH`", (_label, pathname) => {
+    expect(markdownRepresentationPathFor(pathname)).toBe(ROOT_MARKDOWN_PATH);
+  });
+
+  test.each([
     ["a Markdown file", "/page.md"],
     ["a feed", "/collection/feed.xml"],
     ["a media file", "/media/image.webp"],

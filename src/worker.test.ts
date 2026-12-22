@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { CONTENT_SIGNAL } from "#/config/site.ts";
 import { MARKDOWN_CONTENT_TYPE } from "#/lib/media-types.ts";
-import { MARKDOWN_TOKEN_COUNT_HEADER } from "#/site/markdown-negotiation.ts";
+import { MARKDOWN_TOKEN_COUNT_HEADER, ROOT_MARKDOWN_PATH } from "#/site/markdown-negotiation.ts";
 import { LLMS_TXT_LINK_HEADER } from "#/site/metadata.ts";
 
 import type { AssetsBinding, WorkerEnv } from "cloudflare:workers";
@@ -13,17 +13,22 @@ const RENDERED_ACCEPT_HEADER = "x-rendered-accept"; // Echoes the `Accept` heade
 
 const PAGE_TOKEN_COUNT = 607;
 const COLLECTION_TOKEN_COUNT = 145;
+const ROOT_TOKEN_COUNT = 98;
 const STALE_TOKEN_COUNT = 42;
 
 // The build emits a count for each Markdown file, so the paths in this map are also the documents that have a Markdown
 // representation (see `/build/markdown/plugin.ts`).
-vi.mock("virtual:markdown-token-counts", () => ({
-  MARKDOWN_TOKEN_COUNTS: {
-    "/page.md": PAGE_TOKEN_COUNT,
-    "/collection.md": COLLECTION_TOKEN_COUNT,
-    "/stale.md": STALE_TOKEN_COUNT,
-  },
-}));
+vi.mock("virtual:markdown-token-counts", async () => {
+  const { ROOT_MARKDOWN_PATH: rootMarkdownPath } = await import("#/site/markdown-negotiation.ts");
+  return {
+    MARKDOWN_TOKEN_COUNTS: {
+      "/page.md": PAGE_TOKEN_COUNT,
+      "/collection.md": COLLECTION_TOKEN_COUNT,
+      [rootMarkdownPath]: ROOT_TOKEN_COUNT,
+      "/stale.md": STALE_TOKEN_COUNT,
+    },
+  };
+});
 
 // Mirror the production handler's HTML-only behavior and expose the received Accept header for assertions.
 vi.mock("@tanstack/react-start/server", () => ({
@@ -45,6 +50,10 @@ const { default: worker } = await import("./worker.ts");
 
 const ORIGIN = "https://example.com";
 const DOCUMENT = "<!DOCTYPE html><title>A title</title>";
+const ROOT_MARKDOWN = `# Site
+
+- [A title](https://example.com/page.md)
+`;
 const PAGE_MARKDOWN = `# A title
 
 A Markdown representation.
@@ -54,6 +63,8 @@ const COLLECTION_MARKDOWN = `# Collection
 - [A title](/collection/entry.md) (2026-07-19)
 `;
 const FILES: Record<string, { body: string; contentType: string } | undefined> = {
+  "/": { body: DOCUMENT, contentType: "text/html; charset=utf-8" },
+  [ROOT_MARKDOWN_PATH]: { body: ROOT_MARKDOWN, contentType: "text/markdown" },
   "/page": { body: DOCUMENT, contentType: "text/html; charset=utf-8" },
   "/page.md": { body: PAGE_MARKDOWN, contentType: "text/markdown" },
   "/collection": { body: DOCUMENT, contentType: "text/html; charset=utf-8" },
@@ -155,6 +166,15 @@ describe("handling a request that prefers Markdown", () => {
     await expect(response.text()).resolves.toBe(COLLECTION_MARKDOWN);
   });
 
+  test("returns the Markdown representation of the root path", async () => {
+    const response = await fetchPath("/", { accept: "text/markdown" });
+
+    expect(response.headers.get("content-type")).toBe(MARKDOWN_CONTENT_TYPE);
+    expect(response.headers.get("vary")).toBe("Accept");
+    expect(response.headers.get(MARKDOWN_TOKEN_COUNT_HEADER)).toBe(String(ROOT_TOKEN_COUNT));
+    await expect(response.text()).resolves.toBe(ROOT_MARKDOWN);
+  });
+
   test("includes the token count the build recorded for the Markdown", async () => {
     const response = await fetchPath("/page", { accept: "text/markdown" });
     expect(response.headers.get(MARKDOWN_TOKEN_COUNT_HEADER)).toBe(String(PAGE_TOKEN_COUNT));
@@ -232,6 +252,13 @@ describe("handling a request that does not prefer Markdown", () => {
     const response = await fetchPath("/page", { accept: "text/html,*/*;q=0.8" });
 
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    await expect(response.text()).resolves.toBe(DOCUMENT);
+  });
+
+  test("returns the HTML document for the root path, and sets the `Vary` header to `Accept`", async () => {
+    const response = await fetchPath("/", { accept: "text/html,*/*;q=0.8" });
+
+    expect(response.headers.get("vary")).toBe("Accept");
     await expect(response.text()).resolves.toBe(DOCUMENT);
   });
 

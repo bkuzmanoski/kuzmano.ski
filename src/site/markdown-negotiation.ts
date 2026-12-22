@@ -11,6 +11,9 @@ import type { Frontmatter } from "./catalog.ts";
 
 export const MARKDOWN_TOKEN_COUNT_HEADER = "x-markdown-tokens";
 
+/** Markdown representation of the root path, which has the contents of `llms.txt` as the root has no entry. */
+export const ROOT_MARKDOWN_PATH = "/index.md";
+
 const DEFAULT_QUALITY = 1;
 const QUALITY_PARAMETER = /^q=(\d(?:\.\d{0,3})?)$/;
 const TRAILING_SLASH = /.\/$/;
@@ -49,7 +52,11 @@ export const hasMarkdownRepresentation = (frontmatter: Frontmatter | null) =>
   !isDraft(frontmatter) || import.meta.env.DEV;
 
 export function markdownRepresentationPathFor(pathname: string): string | null {
-  if (isRootPath(pathname) || TRAILING_SLASH.test(pathname) || hasFileExtension(pathname)) {
+  if (isRootPath(pathname)) {
+    return ROOT_MARKDOWN_PATH;
+  }
+
+  if (TRAILING_SLASH.test(pathname) || hasFileExtension(pathname)) {
     return null;
   }
 

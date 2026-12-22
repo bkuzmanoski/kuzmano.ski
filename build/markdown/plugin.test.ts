@@ -2,8 +2,8 @@ import { describe, expect, test, vi } from "vitest";
 
 import { CONTENT_SIGNAL } from "#/config/site.ts";
 import { MARKDOWN_CONTENT_TYPE } from "#/lib/media-types.ts";
-import { MARKDOWN_TOKEN_COUNT_HEADER } from "#/site/markdown-negotiation.ts";
-import { LLMS_TXT_LINK_HEADER } from "#/site/metadata.ts";
+import { MARKDOWN_TOKEN_COUNT_HEADER, ROOT_MARKDOWN_PATH } from "#/site/markdown-negotiation.ts";
+import { LLMS_TXT_FILE_NAME, LLMS_TXT_LINK_HEADER, LLMS_TXT_PATH } from "#/site/metadata.ts";
 
 import { readAuthoredContent } from "../content/authored-content.ts";
 import { devServerMiddlewareOf, devServerRequestFor } from "../test-utils/dev-server.ts";
@@ -101,6 +101,16 @@ describe("serving a request that prefers Markdown", () => {
     expect(headers.link).toBe(LLMS_TXT_LINK_HEADER);
   });
 
+  test("returns the contents of `llms.txt` for the root path", async () => {
+    const llmsTxtMiddleware = devServerMiddlewareOf(pluginNamed(devServerPlugins, "kuzmano.ski:llms-txt"), DEV_SERVER);
+    const { body: llmsTxt } = await devServerRequestFor(llmsTxtMiddleware, LLMS_TXT_PATH);
+    const { body, responseHeaders: headers } = await requestFor("/", "text/markdown");
+
+    expect(headers["content-type"]).toBe(MARKDOWN_CONTENT_TYPE);
+    expect(headers.vary).toBe("Accept");
+    expect(body).toBe(llmsTxt);
+  });
+
   test("passes a request for a path without a Markdown representation to the router, as a request for HTML", async () => {
     const { isPassedOn, requestHeaders } = await requestFor("/feature", "text/markdown");
 
@@ -176,7 +186,7 @@ describe("reading entry data", () => {
     const llmsTxtMiddleware = devServerMiddlewareOf(pluginNamed(devServerPlugins, "kuzmano.ski:llms-txt"), DEV_SERVER);
     vi.mocked(renderedMarkdownFilesFor).mockClear();
 
-    await devServerRequestFor(llmsTxtMiddleware, "/llms.txt");
+    await devServerRequestFor(llmsTxtMiddleware, LLMS_TXT_PATH);
 
     expect(renderedMarkdownFilesFor).toHaveBeenCalledWith(
       expect.anything(),
@@ -199,23 +209,26 @@ describe("reading entry data", () => {
 });
 
 describe("building", () => {
-  async function emittedPageMarkdownOf(plugins: Array<Plugin>): Promise<unknown> {
+  async function emittedSourcesOf(
+    plugins: Array<Plugin>,
+    pluginName = "kuzmano.ski:markdown-emit",
+  ): Promise<Map<string, unknown>> {
     const emittedSources = new Map<string, unknown>();
-    const generateBundle = hookOf<ContextHook>(pluginNamed(plugins, "kuzmano.ski:markdown-emit"), "generateBundle");
+    const generateBundle = hookOf<ContextHook>(pluginNamed(plugins, pluginName), "generateBundle");
 
     await generateBundle.call({
       emitFile: ({ fileName, source }: { fileName: string; source: unknown }) =>
         void emittedSources.set(fileName, source),
     });
 
-    return emittedSources.get("page.md");
+    return emittedSources;
   }
 
   test("emits the Markdown files and serves the token counts from one render", async () => {
     const plugins = markdownPlugin();
     const loadTokenCounts = hookOf<LoadHook>(pluginNamed(plugins, "kuzmano.ski:markdown-token-counts"), "load");
     const rendersBefore = renders.count;
-    const pageMarkdown = await emittedPageMarkdownOf(plugins);
+    const emittedSources = await emittedSourcesOf(plugins);
     const tokenCountsModule = await loadTokenCounts.call(
       { environment: { config: { command: "build" } }, addWatchFile: () => undefined },
       RESOLVED_MARKDOWN_TOKEN_COUNTS_MODULE_ID,
@@ -223,7 +236,24 @@ describe("building", () => {
 
     expect(renders.count).toBe(rendersBefore + 1);
     expect(tokenCountsModule).toBe(
-      `export const MARKDOWN_TOKEN_COUNTS = ${JSON.stringify({ "/page.md": estimatedTokenCountIn(String(pageMarkdown)) })};`,
+      `export const MARKDOWN_TOKEN_COUNTS = ${JSON.stringify({
+        "/page.md": estimatedTokenCountIn(String(emittedSources.get("page.md"))),
+        [ROOT_MARKDOWN_PATH]: estimatedTokenCountIn(String(emittedSources.get(ROOT_MARKDOWN_PATH.slice(1)))),
+      })};`,
     );
+  });
+
+  test("emits the contents of `llms.txt` as the Markdown representation of the root path", async () => {
+    const plugins = markdownPlugin();
+    const rootMarkdown = (await emittedSourcesOf(plugins)).get(ROOT_MARKDOWN_PATH.slice(1));
+    const llmsTxt = (await emittedSourcesOf(plugins, "kuzmano.ski:llms-txt")).get(LLMS_TXT_FILE_NAME);
+
+    expect(llmsTxt).toEqual(expect.any(String));
+    expect(rootMarkdown).toBe(llmsTxt);
+  });
+
+  test("throws when a page or collection renders to the Markdown representation of the root path, naming the path", async () => {
+    vi.mocked(renderedMarkdownFilesFor).mockResolvedValueOnce(new Map([[ROOT_MARKDOWN_PATH, PAGE_MARKDOWN]]));
+    await expect(emittedSourcesOf(markdownPlugin())).rejects.toThrow(`"${ROOT_MARKDOWN_PATH}"`);
   });
 });

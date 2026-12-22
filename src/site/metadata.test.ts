@@ -1,14 +1,17 @@
 import { expect, test } from "vitest";
 
-import { OPEN_GRAPH_IMAGE } from "#/config/site.ts";
+import { AUTHOR_NAME, OPEN_GRAPH_IMAGE, SITE_URL } from "#/config/site.ts";
 import { fakeCoverImage } from "#/test-utils/collection.ts";
 
 import { LLMS_TXT_PATH, canonicalUrl, documentHead } from "./metadata.ts";
+import { SITE_STRUCTURED_DATA } from "./structured-data.ts";
 
 import type { DocumentMetadata } from "./metadata.ts";
 
 const DOCUMENT: DocumentMetadata = { title: "Title", description: "Description.", path: "/collection/entry" };
 
+const structuredDataOf = (metadata: DocumentMetadata) =>
+  documentHead(metadata).meta.flatMap((tag) => ("script:ld+json" in tag ? [tag["script:ld+json"]] : []));
 const robotsTagOf = (metadata: DocumentMetadata) =>
   documentHead(metadata).meta.find((tag) => "name" in tag && tag.name === "robots");
 const propertyContentsOf = (metadata: DocumentMetadata, property: string) =>
@@ -68,4 +71,42 @@ test("a document with body chunks links each of their stylesheets, at a preceden
 test("a document without body chunks does not link a stylesheet or preload a module", () => {
   const { links } = documentHead({ ...DOCUMENT, bodyChunks: null });
   expect(links.filter((link) => link.rel === "stylesheet" || link.rel === "modulepreload")).toEqual([]);
+});
+
+test("the root document emits the site's structured data", () => {
+  expect(structuredDataOf({ ...DOCUMENT, path: "/" })).toEqual([SITE_STRUCTURED_DATA]);
+});
+
+test("an article emits `Article` structured data with its headline, description, date, URL, Open Graph image, and author", () => {
+  const coverImage = fakeCoverImage("entry");
+  expect(structuredDataOf({ ...DOCUMENT, kind: "article", datePublished: "2026-07-19", coverImage })).toEqual([
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: DOCUMENT.title,
+      description: DOCUMENT.description,
+      datePublished: "2026-07-19",
+      url: canonicalUrl(DOCUMENT.path),
+      image: canonicalUrl(coverImage.src),
+      author: { "@type": "Person", "@id": `${SITE_URL}/#person`, name: AUTHOR_NAME, url: SITE_URL },
+    },
+  ]);
+});
+
+test.each([
+  ["a website document other than the root, even with a date", { ...DOCUMENT, datePublished: "2026-07-19" }],
+  ["an article without a date", { ...DOCUMENT, kind: "article" as const }],
+])("%s does not emit structured data", (_label, metadata) => {
+  expect(structuredDataOf(metadata)).toEqual([]);
+});
+
+test("the root document's `Person` and an article's author share an `@id`", () => {
+  const [siteStructuredData] = structuredDataOf({ ...DOCUMENT, path: "/" });
+  const [articleStructuredData] = structuredDataOf({ ...DOCUMENT, kind: "article", datePublished: "2026-07-19" });
+  const person = (siteStructuredData as { "@graph": Array<Record<string, unknown>> })["@graph"].find(
+    (node) => node["@type"] === "Person",
+  );
+
+  expect(person?.["@id"]).toEqual(expect.any(String));
+  expect(person?.["@id"]).toBe((articleStructuredData as { author: { "@id": string } }).author["@id"]);
 });

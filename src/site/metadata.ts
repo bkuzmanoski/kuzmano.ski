@@ -4,8 +4,10 @@ import type { FeatureRouteId } from "#/config/feature-routes.ts";
 import { AUTHOR_NAME, OPEN_GRAPH_IMAGE, SITE_URL } from "#/config/site.ts";
 import type { EntryBodyChunks } from "#/lib/content/catalog.ts";
 import type { CoverImage } from "#/lib/content/media.ts";
-import { markdownPath } from "#/lib/content/paths.ts";
+import { isRootPath, markdownPath } from "#/lib/content/paths.ts";
 import { FEED_MEDIA_TYPE, MARKDOWN_MEDIA_TYPE } from "#/lib/media-types.ts";
+
+import { SITE_STRUCTURED_DATA, articleStructuredDataOf } from "./structured-data.ts";
 
 import type { AlternateRepresentations } from "./alternate-representations.ts";
 
@@ -17,6 +19,8 @@ export interface DocumentMetadata extends Partial<AlternateRepresentations> {
   path: string;
   /** Open Graph type. Dated, authored entries are "article"; everything else is "website". */
   kind?: "website" | "article";
+  /** ISO date of an "article", emitted in its structured data. */
+  datePublished?: string;
   /** Linked so the entry's stylesheets apply to the first paint and its body is available to hydration. */
   bodyChunks?: EntryBodyChunks | null;
   /** Used as `og:image` in place of the site image. */
@@ -46,6 +50,7 @@ export function documentHead({
   description,
   path,
   kind = "website",
+  datePublished,
   bodyChunks,
   coverImage,
   markdownRepresentationPath,
@@ -53,8 +58,15 @@ export function documentHead({
   noindex,
 }: DocumentMetadata) {
   const url = canonicalUrl(path);
-  const fullTitle = path === "/" ? AUTHOR_NAME : documentTitle(title);
+  const isRootDocument = isRootPath(path);
+  const fullTitle = isRootDocument ? AUTHOR_NAME : documentTitle(title);
   const openGraphImage = coverImage ?? { src: OPEN_GRAPH_IMAGE, width: undefined, height: undefined };
+  const openGraphImageUrl = canonicalUrl(openGraphImage.src);
+  const structuredData = isRootDocument
+    ? SITE_STRUCTURED_DATA
+    : kind === "article" && datePublished
+      ? articleStructuredDataOf({ headline: title, description, datePublished, url, image: openGraphImageUrl })
+      : null;
 
   return {
     meta: [
@@ -66,7 +78,7 @@ export function documentHead({
       { property: "og:title", content: fullTitle },
       ...(description ? [{ property: "og:description", content: description }] : []),
       { property: "og:url", content: url },
-      { property: "og:image", content: canonicalUrl(openGraphImage.src) },
+      { property: "og:image", content: openGraphImageUrl },
       ...(openGraphImage.width && openGraphImage.height
         ? [
             { property: "og:image:width", content: String(openGraphImage.width) },
@@ -74,6 +86,7 @@ export function documentHead({
           ]
         : []),
       { name: "twitter:card", content: "summary" },
+      ...(structuredData ? [{ "script:ld+json": structuredData }] : []),
     ],
     links: [
       { rel: "canonical", href: url },

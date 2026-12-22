@@ -65,6 +65,7 @@ export const contentRoute = {
         return entryDocumentMetadata(entry.frontmatter, {
           path: entryRouteOf(entry),
           kind: entry.collection ? "article" : "website",
+          datePublished: entry.collection ? entry.frontmatter?.date : undefined,
           bodyChunks: contentIndex.bodyChunksOf(entry.slug),
           coverImage: ENTRY_COVER_IMAGES[contentIndex.entryKeyOf(entry.slug)] ?? null,
           ...entryAlternateRepresentationsOf(entry),

@@ -1,5 +1,9 @@
 // Author
 export const AUTHOR_NAME = "Brian Kuzmanoski";
+export const AUTHOR_JOB_TITLE = "Software designer and engineer";
+export const AUTHOR_LOCALITY = "Sydney";
+export const AUTHOR_COUNTRY_CODE = "AU"; // ISO 3166-1 alpha-2.
+export const LINKEDIN_PROFILE_URL = "https://www.linkedin.com/in/bkuzmanoski";
 export const GITHUB_USERNAME = "bkuzmanoski";
 export const GITHUB_PROFILE_URL = `https://github.com/${GITHUB_USERNAME}`;
 export const GITHUB_PROFILE_LINK_TEXT = `View my GitHub profile.`;

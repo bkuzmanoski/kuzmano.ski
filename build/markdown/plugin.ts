@@ -2,6 +2,7 @@ import { CONTENT_SIGNAL } from "#/config/site.ts";
 import { HTML_MEDIA_TYPE, MARKDOWN_CONTENT_TYPE } from "#/lib/media-types.ts";
 import {
   MARKDOWN_TOKEN_COUNT_HEADER,
+  ROOT_MARKDOWN_PATH,
   isMarkdownPath,
   markdownRepresentationPathFor,
   prefersMarkdown,
@@ -21,17 +22,16 @@ import { markdownTokenCountsPlugin } from "./markdown-token-counts.ts";
 import { markdownRendererFor } from "./markdown.ts";
 import { estimatedTokenCountIn, estimatedTokenCountsOf } from "./token-count.ts";
 
-import type { AuthoredContent } from "../content/authored-content.ts";
 import type { MediaForEntry } from "../content/markup/media-rewrite.ts";
 import type { EntryDataModuleReader } from "./entry-data.ts";
 import type { MarkdownTokenCounts } from "./token-count.ts";
 import type { Plugin } from "vite";
 
 interface RenderedMarkdown {
-  content: AuthoredContent;
-  /** Each file's Markdown, keyed by the path the site serves it from. */
+  /** Each file's Markdown, keyed by the path the site serves it from, including `ROOT_MARKDOWN_PATH`. */
   files: Map<string, string>;
   tokenCounts: MarkdownTokenCounts;
+  llmsTxt: string;
 }
 
 function requestedMarkdownPathFor(requestPath: string, acceptHeader: string | undefined): string | null {
@@ -43,8 +43,8 @@ function requestedMarkdownPathFor(requestPath: string, acceptHeader: string | un
 }
 
 /**
- * Emits Markdown representations for every entry and collection, exposes estimated token counts for Markdown files
- * through `virtual:markdown-token-counts`, and emits `llms.txt` from the same render.
+ * Emits Markdown representations for every entry, every collection, and the root path, exposes estimated token counts
+ * for Markdown files through `virtual:markdown-token-counts`, and emits `llms.txt` from the same render.
  */
 export function markdownPlugin({
   mediaForEntry = NO_MEDIA_FOR_ENTRY,
@@ -59,9 +59,21 @@ export function markdownPlugin({
       readEntryDataModule: entryDataModuleReader,
     });
 
-    return { content, files, tokenCounts: estimatedTokenCountsOf(files) };
+    if (files.has(ROOT_MARKDOWN_PATH)) {
+      throw new Error(
+        `A page or collection is served from "${ROOT_MARKDOWN_PATH}", the Markdown representation of the root path.`,
+      );
+    }
+
+    // `llms.txt` lists the token count of each file, so the root's Markdown is counted after the files it lists.
+    const tokenCounts = estimatedTokenCountsOf(files);
+    const llmsTxt = llmsTxtFor(content, tokenCounts);
+
+    files.set(ROOT_MARKDOWN_PATH, llmsTxt);
+    tokenCounts[ROOT_MARKDOWN_PATH] = estimatedTokenCountIn(llmsTxt);
+
+    return { files, tokenCounts, llmsTxt };
   };
-  const llmsTxtOf = ({ content, tokenCounts }: RenderedMarkdown) => llmsTxtFor(content, tokenCounts);
 
   // Whichever environment builds first renders the content; the other awaits the same render. Three build-time hooks
   // reach this: the Markdown files and `llms.txt` emitted in the client environment, and the token counts loaded in the
@@ -100,17 +112,18 @@ export function markdownPlugin({
           return;
         }
 
-        // Read per request so an edit to a content file shows up without a restart.
-        const markdownFilesByPath = new Map(
-          markdownFilesFor(readAuthoredContent(), {
-            includeDrafts: true,
-            renderMarkdown: renderEntryMarkdown,
-            readEntryDataModule: readEntryDataModuleInDev,
-          }).map((markdownFile) => [markdownFile.path, markdownFile]),
-        );
-        const markdownFile = markdownFilesByPath.get(requestedMarkdownPath);
+        // Read per request so an edit to a content file shows up without a restart. The root's Markdown is `llms.txt`,
+        // which reads the content itself.
+        const renderRequestedMarkdown =
+          requestedMarkdownPath === ROOT_MARKDOWN_PATH
+            ? async () => (await renderMarkdown(readEntryDataModuleInDev)).llmsTxt
+            : markdownFilesFor(readAuthoredContent(), {
+                includeDrafts: true,
+                renderMarkdown: renderEntryMarkdown,
+                readEntryDataModule: readEntryDataModuleInDev,
+              }).find((markdownFile) => markdownFile.path === requestedMarkdownPath)?.render;
 
-        if (!markdownFile) {
+        if (!renderRequestedMarkdown) {
           passToRouter();
           return;
         }
@@ -121,8 +134,7 @@ export function markdownPlugin({
           response.appendHeader("vary", "Accept");
         }
 
-        markdownFile
-          .render()
+        renderRequestedMarkdown()
           .then((markdown) => {
             response.setHeader("content-type", MARKDOWN_CONTENT_TYPE);
             response.setHeader("content-signal", CONTENT_SIGNAL); // As `declaringContentSignal` in `/src/worker.ts` sets it.
@@ -139,8 +151,8 @@ export function markdownPlugin({
     markdownEmitPlugin,
     markdownTokenCountsPlugin(async () => (await ensureRenderedMarkdown()).tokenCounts),
     llmsTxtPlugin({
-      loadForBuild: async () => llmsTxtOf(await ensureRenderedMarkdown()),
-      loadForDevRequest: async (server) => llmsTxtOf(await renderMarkdown(entryDataModuleReaderThrough(server))),
+      loadForBuild: async () => (await ensureRenderedMarkdown()).llmsTxt,
+      loadForDevRequest: async (server) => (await renderMarkdown(entryDataModuleReaderThrough(server))).llmsTxt,
     }),
   ];
 }
