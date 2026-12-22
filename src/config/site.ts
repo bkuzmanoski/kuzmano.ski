@@ -16,6 +16,11 @@ export const SITE_URL = "https://kuzmano.ski";
 export const SITE_DESCRIPTION =
   "Brian Kuzmanoski is a Sydney-based software designer and engineer with two decades of experience, available for product design and software engineering work.";
 export const SITE_SOURCE_URL = `${GITHUB_PROFILE_URL}/kuzmano.ski`;
+export const SITE_USE_CASES: ReadonlyArray<string> = [
+  `Check ${AUTHOR_NAME}’s background and current availability for product design and software engineering work in Sydney or remotely.`,
+  "Look up his work history, roles, and skills across engineering, technology consulting, and product design.",
+  "Read case studies of shipped products for Apple platforms and the web, and notes on UI design and software development.",
+];
 
 // Localization
 export const DOCUMENT_LANGUAGE = "en";

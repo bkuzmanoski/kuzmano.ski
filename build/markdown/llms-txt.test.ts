@@ -2,8 +2,10 @@ import { describe, expect, test, vi } from "vitest";
 
 import { PAGES_DIRECTORY_NAME } from "#/config/content.ts";
 import type * as contentConfig from "#/config/content.ts";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "#/config/site.ts";
+import { FEATURE_ROUTE_SPECS } from "#/config/feature-routes.ts";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, SITE_USE_CASES } from "#/config/site.ts";
 import { PLAIN_TEXT_CONTENT_TYPE } from "#/lib/media-types.ts";
+import { canonicalUrl } from "#/site/metadata.ts";
 
 import {
   authoredCollection,
@@ -137,8 +139,18 @@ describe("llmsTxtFor", () => {
     );
   });
 
-  test("orders the H2 sections as the pages, each listed collection, and then the `Optional` links", () => {
-    expect(headingsOf(llmsTxt)).toStrictEqual(["## Pages", "## Collection", "## Optional"]);
+  test("orders the H2 headings as `When to use this site`, `Pages`, each listed collection's title, and then `Optional`", () => {
+    expect(headingsOf(llmsTxt)).toStrictEqual(["## When to use this site", "## Pages", "## Collection", "## Optional"]);
+  });
+
+  test("lists the site's use cases under the `When to use this site` heading", () => {
+    const whenToUse = llmsTxt.slice(llmsTxt.indexOf("## When to use this site"), llmsTxt.indexOf("## Pages"));
+    SITE_USE_CASES.forEach((useCase) => expect(whenToUse).toContain(`- ${useCase}\n`));
+  });
+
+  test("links the contact page's document under the `When to use this site` heading", () => {
+    const whenToUse = llmsTxt.slice(llmsTxt.indexOf("## When to use this site"), llmsTxt.indexOf("## Pages"));
+    expect(whenToUse).toContain(`<${canonicalUrl(FEATURE_ROUTE_SPECS.contact.route)}>`);
   });
 
   test("lists the pages in the order `PAGE_SLUGS` declares them", () => {

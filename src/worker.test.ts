@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { CONTENT_SIGNAL } from "#/config/site.ts";
+import { CONTENT_SIGNAL, NOT_FOUND_DOCUMENT_TITLE } from "#/config/site.ts";
 import { MARKDOWN_CONTENT_TYPE } from "#/lib/media-types.ts";
 import { MARKDOWN_TOKEN_COUNT_HEADER, ROOT_MARKDOWN_PATH } from "#/site/markdown-negotiation.ts";
-import { LLMS_TXT_LINK_HEADER } from "#/site/metadata.ts";
+import { LLMS_TXT_LINK_HEADER, LLMS_TXT_PATH, SITEMAP_PATH, canonicalUrl } from "#/site/metadata.ts";
 
 import type { AssetsBinding, WorkerEnv } from "cloudflare:workers";
 
@@ -26,23 +26,44 @@ vi.mock("virtual:markdown-token-counts", async () => {
       "/collection.md": COLLECTION_TOKEN_COUNT,
       [rootMarkdownPath]: ROOT_TOKEN_COUNT,
       "/stale.md": STALE_TOKEN_COUNT,
+      "/missing-stale.md": STALE_TOKEN_COUNT,
     },
   };
 });
 
-// Mirror the production handler's HTML-only behavior and expose the received Accept header for assertions.
+// Records each path the stubbed router renders, and each path whose rendered document's stream was canceled.
+const renders = vi.hoisted(() => ({ paths: [] as Array<string>, canceledPaths: [] as Array<string> }));
+
+// Mirror the production handler's HTML-only behavior and expose the received Accept header for assertions. A path under
+// `/missing` does not have a route, so it renders with a 404 status.
 vi.mock("@tanstack/react-start/server", () => ({
   defaultStreamHandler: {},
   createStartHandler: () => (request: Request) => {
     const acceptHeader = request.headers.get("accept") ?? "";
-    return acceptHeader.includes("text/html")
-      ? new Response(RENDERED_DOCUMENT, {
-          headers: { "content-type": "text/html; charset=utf-8", [RENDERED_ACCEPT_HEADER]: acceptHeader },
-        })
-      : Response.json(
-          { error: "Only HTML requests are supported here" },
-          { status: 500, headers: { [RENDERED_ACCEPT_HEADER]: acceptHeader } },
-        );
+    const { pathname } = new URL(request.url);
+
+    renders.paths.push(pathname);
+
+    if (!acceptHeader.includes("text/html")) {
+      return Response.json(
+        { error: "Only HTML requests are supported here" },
+        { status: 500, headers: { [RENDERED_ACCEPT_HEADER]: acceptHeader } },
+      );
+    }
+
+    const document = new Response(RENDERED_DOCUMENT, {
+      status: pathname.startsWith("/missing") ? 404 : 200,
+      headers: { "content-type": "text/html; charset=utf-8", [RENDERED_ACCEPT_HEADER]: acceptHeader },
+    });
+    const body = document.body!;
+    const cancelBody = body.cancel.bind(body);
+
+    body.cancel = (reason?: unknown) => {
+      renders.canceledPaths.push(pathname);
+      return cancelBody(reason);
+    };
+
+    return document;
   },
 }));
 
@@ -149,6 +170,8 @@ const fetchPath = (
 
 beforeEach(() => {
   requestedPaths = [];
+  renders.paths = [];
+  renders.canceledPaths = [];
 });
 
 describe("handling a request that prefers Markdown", () => {
@@ -326,32 +349,99 @@ describe("handling a request for a Markdown file by name", () => {
 });
 
 describe("handling a request the Asset Worker does not have a file for", () => {
-  test.each([
-    ["a path that does not exist", "/missing"],
-    ["a Markdown file that does not exist", "/missing.md"],
-  ])("renders the route for %s", async (_label, path) => {
-    await expect(fetchPath(path, { accept: "text/html" }).then((response) => response.text())).resolves.toBe(
-      RENDERED_DOCUMENT,
-    );
-  });
-
-  test.each([
-    ["a path that does not exist", "/missing"],
-    ["a Markdown file that does not exist", "/missing.md"],
-  ])("renders the route as HTML when a request for %s prefers Markdown", async (_label, path) => {
-    const response = await fetchPath(path, { accept: "text/markdown" });
+  test("renders the route for a path without a file", async () => {
+    const response = await fetchPath("/not-prerendered", { accept: "text/html" });
 
     expect(response.status).toBe(200);
     await expect(response.text()).resolves.toBe(RENDERED_DOCUMENT);
   });
 
+  test("renders the route as HTML when a request for a path without a file prefers Markdown", async () => {
+    const response = await fetchPath("/not-prerendered", { accept: "text/markdown" });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get(RENDERED_ACCEPT_HEADER)).toBe("text/html");
+    await expect(response.text()).resolves.toBe(RENDERED_DOCUMENT);
+  });
+
   test("forwards the request's `Accept` header when it does not prefer Markdown", async () => {
-    const response = await fetchPath("/missing", { accept: "application/json, text/html" });
+    const response = await fetchPath("/not-prerendered", { accept: "application/json, text/html" });
     expect(response.headers.get(RENDERED_ACCEPT_HEADER)).toBe("application/json, text/html");
   });
 
-  test("does not set the `Vary` header", async () => {
-    const response = await fetchPath("/missing", { accept: "application/json, text/html" });
+  test("does not set the `Vary` header on a rendered route", async () => {
+    const response = await fetchPath("/not-prerendered", { accept: "application/json, text/html" });
+    expect(response.headers.get("vary")).toBeNull();
+  });
+});
+
+describe("responding to a path that does not exist", () => {
+  test.each([
+    ["a request for a document path that prefers Markdown", "/missing", "text/markdown"],
+    ["a request for a Markdown file", "/missing.md", "text/html"],
+  ])(
+    "returns a 404 status code and Markdown that links to `llms.txt` and the sitemap for %s",
+    async (_label, path, accept) => {
+      const response = await fetchPath(path, { accept });
+      const markdown = await response.text();
+
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-type")).toBe(MARKDOWN_CONTENT_TYPE);
+      expect(markdown).toContain(`](${canonicalUrl(LLMS_TXT_PATH)})`);
+      expect(markdown).toContain(`](${canonicalUrl(SITEMAP_PATH)})`);
+    },
+  );
+
+  test("titles a Markdown 404 with the not-found document title", async () => {
+    const response = await fetchPath("/missing", { accept: "text/markdown" });
+    expect((await response.text()).startsWith(`# ${NOT_FOUND_DOCUMENT_TITLE}\n`)).toBe(true);
+  });
+
+  test("sets the `Link` header to the `llms.txt` index on a Markdown 404", async () => {
+    const response = await fetchPath("/missing", { accept: "text/markdown" });
+    expect(response.headers.get("link")).toBe(LLMS_TXT_LINK_HEADER);
+  });
+
+  test("returns a Markdown 404 without a body when the request method is `HEAD`", async () => {
+    const response = await fetchPath("/missing", { accept: "text/markdown", method: "HEAD" });
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("content-type")).toBe(MARKDOWN_CONTENT_TYPE);
+    expect(response.body).toBeNull();
+  });
+
+  test("cancels the stream of the rendered 404 document that a Markdown 404 replaces", async () => {
+    await fetchPath("/missing", { accept: "text/markdown" });
+    expect(renders.canceledPaths).toStrictEqual(["/missing"]);
+  });
+
+  test("does not render the route for a Markdown file that does not exist", async () => {
+    await fetchPath("/missing.md", { accept: "text/markdown" });
+    expect(renders.paths).toStrictEqual([]);
+  });
+
+  test("returns the rendered 404 document when the request does not prefer Markdown", async () => {
+    const response = await fetchPath("/missing", { accept: "text/html" });
+
+    expect(response.status).toBe(404);
+    await expect(response.text()).resolves.toBe(RENDERED_DOCUMENT);
+  });
+
+  test.each([
+    ["Markdown 404", "/missing", "text/markdown"],
+    ["HTML 404", "/missing", "text/html"],
+    [
+      "404 when the build recorded a count for a Markdown file that the Asset Worker does not have",
+      "/missing-stale",
+      "text/html",
+    ],
+  ])("sets the `Vary` header to `Accept` once on a document path's %s", async (_label, path, accept) => {
+    const response = await fetchPath(path, { accept });
+    expect(response.headers.get("vary")).toBe("Accept");
+  });
+
+  test("does not set the `Vary` header on a Markdown file's 404", async () => {
+    const response = await fetchPath("/missing.md", { accept: "text/markdown" });
     expect(response.headers.get("vary")).toBeNull();
   });
 });
@@ -393,10 +483,12 @@ describe("the site's content signals", () => {
   });
 
   test.each([
-    ["a path that does not exist", "/missing"],
-    ["a Markdown file that does not exist", "/missing.md"],
-  ])("are declared on the rendered document for %s", async (_label, path) => {
-    const response = await fetchPath(path, { accept: "text/html" });
+    ["the rendered document for a path without a file", "/not-prerendered", "text/html"],
+    ["the rendered 404 document for a path that does not exist", "/missing", "text/html"],
+    ["the Markdown 404 for a path that does not exist", "/missing", "text/markdown"],
+    ["the Markdown 404 for a Markdown file that does not exist", "/missing.md", undefined],
+  ])("are declared on %s", async (_label, path, accept) => {
+    const response = await fetchPath(path, accept === undefined ? {} : { accept });
     expect(response.headers.get("content-signal")).toBe(CONTENT_SIGNAL);
   });
 

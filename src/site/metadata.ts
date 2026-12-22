@@ -30,6 +30,7 @@ export interface DocumentMetadata extends Partial<AlternateRepresentations> {
 
 export const canonicalUrl = (path: string) => `${SITE_URL}${path}`;
 
+export const SITEMAP_PATH = "/sitemap.xml";
 export const LLMS_TXT_FILE_NAME = "llms.txt";
 export const LLMS_TXT_PATH = `/${LLMS_TXT_FILE_NAME}`;
 

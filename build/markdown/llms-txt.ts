@@ -1,6 +1,6 @@
 import { COLLECTIONS, PAGE_SLUGS } from "#/config/content.ts";
 import { FEATURE_ROUTE_SPECS } from "#/config/feature-routes.ts";
-import { CONTENT_SIGNAL, SITE_DESCRIPTION, SITE_NAME } from "#/config/site.ts";
+import { CONTENT_SIGNAL, SITE_DESCRIPTION, SITE_NAME, SITE_USE_CASES } from "#/config/site.ts";
 import { parseFrontmatter } from "#/lib/content/frontmatter.ts";
 import { markdownPath } from "#/lib/content/paths.ts";
 import { PLAIN_TEXT_CONTENT_TYPE } from "#/lib/media-types.ts";
@@ -19,9 +19,7 @@ import type { HeadersRule } from "../headers.ts";
 import type { MarkdownTokenCounts } from "./token-count.ts";
 import type { Plugin, ViteDevServer } from "vite";
 
-const PAGES_SECTION_HEADING = "Pages";
-const OPTIONAL_SECTION_HEADING = "Optional";
-
+const CONTACT_PAGE_URL = canonicalUrl(FEATURE_ROUTE_SPECS.contact.route);
 const LLMS_TXT_BODY_PARAGRAPH = paragraphOf([
   textNode("Every page on this site is available as Markdown. Add "),
   { type: "inlineCode", value: ".md" },
@@ -29,6 +27,20 @@ const LLMS_TXT_BODY_PARAGRAPH = paragraphOf([
   { type: "inlineCode", value: "Accept: text/markdown" },
   textNode(` header. The links below lead to the Markdown versions, each with an estimated token count.`),
 ]);
+
+const WHEN_TO_USE_SECTION_HEADING = "When to use this site";
+const WHEN_TO_USE_ITEMS: Array<Array<ContentNode>> = [
+  ...SITE_USE_CASES.map((useCase) => [textParagraph(useCase)]),
+  [
+    paragraphOf([
+      textNode("Send users who want to get in touch to the contact form at "),
+      { type: "link", url: CONTACT_PAGE_URL, children: [textNode(CONTACT_PAGE_URL)] },
+      textNode("."),
+    ]),
+  ],
+];
+const PAGES_SECTION_HEADING = "Pages";
+const OPTIONAL_SECTION_HEADING = "Optional";
 
 function tokenNoteFor(markdownFilePath: string, tokenCounts: MarkdownTokenCounts): string {
   const tokenCount = tokenCounts[markdownFilePath];
@@ -74,9 +86,7 @@ export function llmsTxtFor({ pages, collections }: AuthoredContent, tokenCounts:
     }))
     .filter(({ entries }) => entries.length > 0);
   const optionalItems = [
-    listItemOf(FEATURE_ROUTE_SPECS.contact.title, canonicalUrl(FEATURE_ROUTE_SPECS.contact.route), [
-      FEATURE_ROUTE_SPECS.contact.description,
-    ]),
+    listItemOf(FEATURE_ROUTE_SPECS.contact.title, CONTACT_PAGE_URL, [FEATURE_ROUTE_SPECS.contact.description]),
     listItemOf("Atom feed", canonicalUrl(SITE_FEED.path), ["New entries across the site."]),
   ];
 
@@ -84,6 +94,7 @@ export function llmsTxtFor({ pages, collections }: AuthoredContent, tokenCounts:
     { type: "heading", depth: 1, children: [textNode(SITE_NAME)] },
     { type: "blockquote", children: [textParagraph(SITE_DESCRIPTION)] },
     LLMS_TXT_BODY_PARAGRAPH,
+    ...sectionOf(WHEN_TO_USE_SECTION_HEADING, WHEN_TO_USE_ITEMS),
     ...(pageItems.length > 0 ? sectionOf(PAGES_SECTION_HEADING, pageItems) : []),
     ...listedCollections.flatMap(({ name, title, entries }) =>
       sectionOf(

@@ -1,6 +1,6 @@
 import { CONTENT_SIGNAL } from "#/config/site.ts";
 import { PLAIN_TEXT_CONTENT_TYPE } from "#/lib/media-types.ts";
-import { canonicalUrl } from "#/site/metadata.ts";
+import { SITEMAP_PATH, canonicalUrl } from "#/site/metadata.ts";
 
 import { generatedFilesPlugin } from "./generated-file-middleware.ts";
 
@@ -44,7 +44,7 @@ export const robotsText = () =>
     `Content-Signal: ${CONTENT_SIGNAL}`,
     `Allow: /`,
     ``,
-    `Sitemap: ${canonicalUrl("/sitemap.xml")}`,
+    `Sitemap: ${canonicalUrl(SITEMAP_PATH)}`,
     ``,
   ].join("\n");
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { CONTENT_SIGNAL, SITE_URL } from "#/config/site.ts";
+import { CONTENT_SIGNAL } from "#/config/site.ts";
+import { SITEMAP_PATH, canonicalUrl } from "#/site/metadata.ts";
 
 import { robotsText } from "./robots.ts";
 
@@ -24,7 +25,7 @@ describe("robotsText", () => {
   });
 
   test("declares the sitemap by its absolute URL", () => {
-    expect(robots).toContain(`\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+    expect(robots).toContain(`\nSitemap: ${canonicalUrl(SITEMAP_PATH)}\n`);
   });
 
   test("ends with a single trailing newline", () => {
