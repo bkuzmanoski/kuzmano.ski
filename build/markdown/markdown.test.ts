@@ -493,6 +493,17 @@ After.`);
     expect(markdown).toContain(`[${GITHUB_PROFILE_LINK_TEXT}](${GITHUB_PROFILE_URL})`);
   });
 
+  test("omits a `ContributionGraph` with the `noFallbackLink` prop", async () => {
+    const markdown = await markdownFor(`${FRONTMATTER}
+      Before.
+
+      <ContributionGraph noFallbackLink />
+
+      After.
+    `);
+    expect(markdown).toContain("Before.\n\nAfter.");
+  });
+
   test("renders an `CareerTimeline` from the export of the entry's data file that its spread names", async () => {
     const markdown = await entryDataMarkdownFor(`
 import { OTHER_RECORD } from "./entry.data.ts";

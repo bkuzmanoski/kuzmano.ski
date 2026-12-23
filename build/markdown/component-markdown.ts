@@ -3,7 +3,7 @@ import { contentComponentNamesWhere } from "#/features/content/content-component
 import type { ContentComponentNameWith } from "#/features/content/content-components.ts";
 import { FALLBACK_TEXT_BEFORE_URL } from "#/lib/waitlist/render-fallback.ts";
 
-import { isJsxElement, stringAttributeOf } from "../content/markup/tree.ts";
+import { hasAttribute, isJsxElement, stringAttributeOf } from "../content/markup/tree.ts";
 
 import { experienceMarkdownNodesFrom } from "./experience.ts";
 import { paragraphOf, textNode, textParagraph } from "./nodes.ts";
@@ -121,10 +121,12 @@ const COMPONENT_MARKDOWN = {
   Aside: ASIDE_MARKDOWN,
   Callout: ASIDE_MARKDOWN,
   ContributionGraph: {
-    // The component renders the graph from data it fetches in the browser, so its Markdown is a GitHub profile link.
-    block: () => [
-      paragraphOf([{ type: "link", url: GITHUB_PROFILE_URL, children: [textNode(GITHUB_PROFILE_LINK_TEXT)] }]),
-    ],
+    // The component renders the graph from data it fetches in the browser, so its Markdown is a GitHub profile link
+    // unless the `noFallbackLink` prop omits it.
+    block: (node) =>
+      hasAttribute(node, "noFallbackLink")
+        ? []
+        : [paragraphOf([{ type: "link", url: GITHUB_PROFILE_URL, children: [textNode(GITHUB_PROFILE_LINK_TEXT)] }])],
   },
   CareerTimeline: {
     isRenderedFromEntryData: true,

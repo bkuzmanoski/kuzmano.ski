@@ -141,6 +141,28 @@ describe("ContributionGraph", () => {
     expect([...container.children].map((child) => child.tagName)).toEqual(["P"]);
   });
 
+  test("does not render the profile link when the calendar cannot be read and the `noFallbackLink` prop is set", () => {
+    useContributionCalendar.mockReturnValue(null);
+
+    const { container } = renderInRouterContext(<ContributionGraph noFallbackLink />);
+
+    expect(container.childElementCount).toBe(0);
+  });
+
+  test("has the `data-feed-omit` attribute only when the `noFallbackLink` prop is set", () => {
+    useContributionCalendar.mockReturnValue(undefined);
+
+    const { container } = renderInRouterContext(
+      <>
+        <ContributionGraph />
+        <ContributionGraph noFallbackLink />
+      </>,
+    );
+    const figures = [...container.querySelectorAll("figure")];
+
+    expect(figures.map((figure) => figure.hasAttribute("data-feed-omit"))).toEqual([false, true]);
+  });
+
   test("renders a cell for every day in the calendar", () => {
     useContributionCalendar.mockReturnValue(contributionCalendar());
 

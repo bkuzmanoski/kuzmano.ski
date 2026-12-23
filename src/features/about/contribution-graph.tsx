@@ -53,7 +53,11 @@ function reachableCoverOffsetOf(figure: HTMLElement, scrollPane: HTMLElement): n
   return scrollPane.scrollHeight - scrollPaddingBottom - figureTopInContent;
 }
 
-export function ContributionGraph() {
+/**
+ * The contribution calendar as a graph, or a GitHub profile link in its place when the calendar cannot be read.
+ * `noFallbackLink` omits that link, along with the component's feed and Markdown representations.
+ */
+export function ContributionGraph({ noFallbackLink = false }: { noFallbackLink?: boolean }) {
   const captionId = useId();
   const contributionCalendar = useContributionCalendar();
   const monthFormat = useDateFormat(MONTH_FORMAT);
@@ -107,7 +111,7 @@ export function ContributionGraph() {
   }, [prefersReducedMotion]);
 
   if (contributionCalendar === null) {
-    return (
+    return noFallbackLink ? null : (
       <p>
         <ContentLink href={GITHUB_PROFILE_URL}>{GITHUB_PROFILE_LINK_TEXT}</ContentLink>
       </p>
@@ -121,7 +125,13 @@ export function ContributionGraph() {
   const monthLabels = contributionCalendar ? monthLabelsFor(contributionCalendar.weeks, monthFormat) : [];
 
   return (
-    <figure ref={figureRef} className={styles.graph} style={graphStyle} data-reveal-timeline={revealTimeline}>
+    <figure
+      ref={figureRef}
+      className={styles.graph}
+      style={graphStyle}
+      data-reveal-timeline={revealTimeline}
+      data-feed-omit={noFallbackLink || undefined}
+    >
       <div className={styles.scrollContainerFrame}>
         {/* A keyboard scrolls the year only through a focusable scroll container, which needs a role and a name. */}
         <div

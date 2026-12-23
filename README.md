@@ -273,6 +273,10 @@ GitHub personal access token:
 
 For local development, set `GITHUB_TOKEN` in `.env`.
 
+A link to the GitHub profile replaces the graph when the calendar cannot be
+read, and in feeds and Markdown. To omit the link, set the `noFallbackLink`
+prop.
+
 ### Waitlist
 
 The `Waitlist` component lets visitors join a waitlist from an entry. To save
