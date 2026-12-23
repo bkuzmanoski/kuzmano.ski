@@ -23,7 +23,9 @@ const centerOf = (size: Size) => ({ x: (SURFACE.width - size.width) / 2, y: (SUR
 const CENTER_POSITION = centerOf(DEFAULT_SIZE);
 
 const reducer = createWindowReducer(WINDOW_LAYOUT);
+const placeWindow = createWindowPlacer(WINDOW_LAYOUT);
 
+const placedRectOf = (state: ManagerState, id: WindowId) => placeWindow(state.geometry[id]!, state.surface);
 const openAction = (id: WindowId, route: string): Action => ({ type: "open", id, route, title: route });
 
 function openedOn(surface: Size, ...ids: Array<WindowId>): ManagerState {
@@ -53,10 +55,9 @@ describe("open", () => {
     expect(state.geometry.collection).toMatchObject({ ...CENTER_POSITION, ...DEFAULT_SIZE });
   });
 
-  test("resizes a window down to fit the available space", () => {
+  test("opens a window larger than the available space at a size that fits it", () => {
     const state = openedOn({ width: 600, height: 400 }, "entry");
-
-    expect(state.geometry.entry).toMatchObject({
+    expect(placedRectOf(state, "entry")).toEqual({
       x: WINDOW_LAYOUT.padding,
       y: WINDOW_LAYOUT.padding,
       width: 600 - 2 * WINDOW_LAYOUT.padding,
@@ -69,12 +70,19 @@ describe("open", () => {
     const height = 200 - 2 * WINDOW_LAYOUT.padding;
 
     expect(height).toBeLessThan(WINDOW_LAYOUT.minSize.height);
-    expect(state.geometry.entry).toMatchObject({ y: WINDOW_LAYOUT.padding, height });
+    expect(placedRectOf(state, "entry")).toMatchObject({ y: WINDOW_LAYOUT.padding, height });
+  });
+
+  test("a window opened on a desktop smaller than its default size grows to that size with the desktop", () => {
+    const initialState = openedOn({ width: 600, height: 400 }, "entry");
+    const measuredState = reducer(initialState, { type: "measure", surface: SURFACE });
+
+    expect(placedRectOf(initialState, "entry")).not.toMatchObject(DEFAULT_SIZE);
+    expect(placedRectOf(measuredState, "entry")).toMatchObject(DEFAULT_SIZE);
   });
 
   test("opens every window at a position and size that fits within the desktop", () => {
     const state = opened(...WINDOW_IDS);
-    const placeWindow = createWindowPlacer(WINDOW_LAYOUT);
 
     for (const id of WINDOW_IDS) {
       const { maximized: _maximized, ...geometry } = state.geometry[id]!;
@@ -291,7 +299,7 @@ describe("measure", () => {
       const preRendered = reducer(EMPTY_STATE, openAction("entry", "/entry"));
       const measuredState = reducer(preRendered, { type: "measure", surface: { width, height } });
 
-      expect(measuredState.geometry.entry).toMatchObject({
+      expect(placedRectOf(measuredState, "entry")).toEqual({
         x: WINDOW_LAYOUT.padding,
         y: WINDOW_LAYOUT.padding,
         width: width - 2 * WINDOW_LAYOUT.padding,

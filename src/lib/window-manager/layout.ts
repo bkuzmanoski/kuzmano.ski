@@ -5,14 +5,17 @@ import { isUnmeasured } from "./window.ts";
 import type { Rect, Size } from "../geometry.ts";
 import type { WindowId, WindowLayout } from "./window.ts";
 
-const fitToSurface = (defaultLength: number, surfaceLength: number, padding: number): number =>
-  Math.max(0, Math.min(defaultLength, surfaceLength - 2 * padding));
-
 // Floors each half separately to match `.unplaced` in `/src/features/window-manager/window.module.css`, keeping window
 // placement pixel-aligned.
 const centeredOffset = (surfaceLength: number, windowLength: number): number =>
   Math.floor(surfaceLength / 2) - Math.floor(windowLength / 2);
 
+/**
+ * Centers a window at its default size, allowing it to extend beyond the surface.
+ *
+ * The default size is preserved so it can be restored when the surface grows. `createWindowPlacer` fits the window to
+ * the surface on each render.
+ */
 export function defaultRect(layout: WindowLayout, surface: Size, id: WindowId): Rect {
   const { defaultSize } = layout.windows[id];
 
@@ -20,10 +23,11 @@ export function defaultRect(layout: WindowLayout, surface: Size, id: WindowId): 
     return { x: 0, y: 0, ...defaultSize };
   }
 
-  const width = fitToSurface(defaultSize.width, surface.width, layout.padding);
-  const height = fitToSurface(defaultSize.height, surface.height, layout.padding);
-
-  return { x: centeredOffset(surface.width, width), y: centeredOffset(surface.height, height), width, height };
+  return {
+    x: centeredOffset(surface.width, defaultSize.width),
+    y: centeredOffset(surface.height, defaultSize.height),
+    ...defaultSize,
+  };
 }
 
 export function fitContentHeight(geometry: Rect, surface: Size, height: number): Rect {
