@@ -7,12 +7,19 @@ import { playClickSound, playHoverSound } from "#/lib/audio/sounds.ts";
 import { ICON_POSITIONS_STORAGE_KEY } from "#/lib/desktop-icons/positions.ts";
 import { LONG_PRESS_DURATION_MS } from "#/lib/menu/use-context-menu-press.ts";
 import { CANCELED_OUTSIDE_TOUCH_GRACE_PERIOD_MS } from "#/lib/menu/use-outside-touch-dismissal.ts";
+import { DOUBLE_PRESS_INTERVAL_MS } from "#/lib/press/use-double-press.ts";
 import type * as StartupSequenceLifecycle from "#/lib/startup-sequence/lifecycle.ts";
 import { ZoomRectContext } from "#/lib/window-manager/use-zoom-rect.ts";
 import type { WindowContent, WindowId, WindowRecord } from "#/lib/window-manager/window.ts";
 import { DESTINATIONS } from "#/site/navigation.ts";
 import { movePointerOver, releasePointerOver, runActivationFlash, stubCloseWatcher } from "#/test-utils/menu.ts";
-import { MOUSE_PRESS_INIT, SCREEN_READER_ACTIVATIONS, TOUCH_PRESS_INIT, pressWithMouse } from "#/test-utils/press.ts";
+import {
+  MOUSE_PRESS_INIT,
+  SCREEN_READER_ACTIVATIONS,
+  TOUCH_PRESS_INIT,
+  pressAndRelease,
+  pressWithMouse,
+} from "#/test-utils/press.ts";
 import { advanceTimersBy, advanceTimersToNextFrame } from "#/test-utils/timers.ts";
 import { stubVisualViewport } from "#/test-utils/visual-viewport.ts";
 
@@ -559,6 +566,24 @@ test("the desktop menu closes when a touch outside it zooms the page", () => {
   });
 
   expect(desktopMenu()).toBeNull();
+});
+
+test("a tap on an icon that is not selected only selects it, and a later tap opens it", () => {
+  renderDesktop();
+
+  const tap = () => {
+    pressAndRelease(icon(0), TOUCH_PRESS);
+    advanceTimersBy(DOUBLE_PRESS_INTERVAL_MS + 1);
+  };
+
+  tap();
+
+  expect(document.activeElement).toBe(icon(0));
+  expect(open).not.toHaveBeenCalled();
+
+  tap();
+
+  expect(open).toHaveBeenCalledOnce();
 });
 
 test("a touch drag on an icon canceled by the browser returns the icon to its starting position without playing the click sound", () => {

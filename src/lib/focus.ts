@@ -22,6 +22,14 @@ export function focusWithTabIndexUntilBlur(element: HTMLElement, options?: Focus
   }
 }
 
+/**
+ * Ref callback that focuses an element when it mounts. Defined at module scope rather than inline so React does not
+ * call it again on re-renders.
+ */
+export function focusOnMount(element: HTMLElement | null): void {
+  element?.focus();
+}
+
 export function focusAfterClosingAlert(close: () => void, element: HTMLElement | null | undefined): void {
   flushSync(close); // Ensure the modal alert is closed and the document is no longer inert before focusing the element.
   element?.focus();

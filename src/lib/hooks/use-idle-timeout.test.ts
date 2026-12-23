@@ -23,7 +23,7 @@ test("the timeout fires once the delay passes without input events", () => {
   expect(onIdle).toHaveBeenCalledOnce();
 });
 
-test("an input event restarts the delay", () => {
+test("an input event, a focus change, or a scroll inside the page restarts the delay", () => {
   const onIdle = vi.fn();
 
   renderHook(() => useIdleTimeout(DELAY_MS, true, onIdle));
@@ -33,6 +33,8 @@ test("an input event restarts the delay", () => {
     () => document.dispatchEvent(new Event("pointerdown")),
     () => document.dispatchEvent(new Event("keydown")),
     () => document.dispatchEvent(new Event("wheel")),
+    () => document.body.dispatchEvent(new Event("focusin", { bubbles: true })),
+    () => document.body.dispatchEvent(new Event("scroll")),
   ]) {
     advanceTimersBy(DELAY_MS - 1);
     act(() => {

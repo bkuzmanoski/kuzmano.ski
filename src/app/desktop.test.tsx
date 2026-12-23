@@ -1,12 +1,15 @@
 import { act, fireEvent, screen } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { INITIAL_WINDOW_ROUTE } from "#/config/navigation.ts";
 import { FOCUSED_WINDOW_CONTENT_ID } from "#/features/window-manager/window.tsx";
+import { FADE_IN_DURATION_MS, sleep, wake } from "#/lib/screensaver/lifecycle.ts";
 import type * as StartupSequenceLifecycle from "#/lib/startup-sequence/lifecycle.ts";
+import { stubCanvasContext } from "#/test-utils/canvas.ts";
 import { collection, configuredPages } from "#/test-utils/catalog.ts";
 import { MOUSE_PRESS_INIT, TOUCH_PRESS_INIT } from "#/test-utils/press.ts";
 import { renderRoute } from "#/test-utils/router.tsx";
+import { advanceTimersBy } from "#/test-utils/timers.ts";
 
 const startupSequence = vi.hoisted(() => ({ isComplete: true, listeners: new Set<() => void>() }));
 
@@ -29,6 +32,15 @@ beforeEach(() => {
   startupSequence.isComplete = true;
 });
 
+afterEach(() => {
+  act(wake);
+  vi.useRealTimers();
+});
+
+const INITIAL_PAGE_TITLE = configuredPages[INITIAL_WINDOW_ROUTE.slice(1)]!.title;
+
+const menuBarNavigation = () => screen.findByRole("navigation", { name: "Main menu", hidden: true });
+
 function completeStartupSequence() {
   startupSequence.isComplete = true;
 
@@ -37,9 +49,13 @@ function completeStartupSequence() {
   }
 }
 
-const INITIAL_PAGE_TITLE = configuredPages[INITIAL_WINDOW_ROUTE.slice(1)]!.title;
-
-const menuBarNavigation = () => screen.findByRole("navigation", { name: "Main menu", hidden: true });
+// Call once the route has rendered, as the queries that wait for it need real timers.
+function raiseScreensaver() {
+  stubCanvasContext();
+  vi.useFakeTimers();
+  act(sleep);
+  advanceTimersBy(FADE_IN_DURATION_MS);
+}
 
 test("the desktop is inert while the startup sequence covers it", async () => {
   startupSequence.isComplete = false;
@@ -51,6 +67,20 @@ test("the desktop is inert while the startup sequence covers it", async () => {
 test("the desktop is not inert once the startup sequence has completed", async () => {
   renderRoute(collection.route);
   expect((await menuBarNavigation()).closest("[inert]")).toBeNull();
+});
+
+test("the desktop is inert while the screensaver covers it", async () => {
+  renderRoute(collection.route);
+
+  const navigation = await menuBarNavigation();
+
+  raiseScreensaver();
+
+  expect(navigation.closest("[inert]")).not.toBeNull();
+
+  act(wake);
+
+  expect(navigation.closest("[inert]")).toBeNull();
 });
 
 test("the initial window takes the focus once the startup sequence has completed", async () => {
@@ -70,6 +100,19 @@ test("the skip link focuses the focused window's content", async () => {
   renderRoute("/");
   await screen.findByRole("region", { name: INITIAL_PAGE_TITLE });
   fireEvent.click(screen.getByRole("link", { name: "Jump to content" }));
+
+  expect(document.activeElement).toBe(document.getElementById(FOCUSED_WINDOW_CONTENT_ID));
+});
+
+test("dismissing the screensaver returns the focus to the window content that the skip link focused", async () => {
+  renderRoute("/");
+  await screen.findByRole("region", { name: INITIAL_PAGE_TITLE });
+  fireEvent.click(screen.getByRole("link", { name: "Jump to content" }));
+  raiseScreensaver();
+
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Wake from screensaver" }));
+
+  act(wake);
 
   expect(document.activeElement).toBe(document.getElementById(FOCUSED_WINDOW_CONTENT_ID));
 });

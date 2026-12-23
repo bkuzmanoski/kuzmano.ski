@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { playKeyDownSound, playKeyPressSound, playKeyUpSound, playStartupChimeSound } from "#/lib/audio/sounds.ts";
 import { MIN_LOADING_DURATION_MS } from "#/lib/startup-sequence/phases.ts";
+import { MOUSE_PRESS_INIT, SCREEN_READER_ACTIVATIONS, pressWithMouse } from "#/test-utils/press.ts";
 import { stubVisibilityState } from "#/test-utils/visibility.ts";
 
 import { StartupSequence } from "./startup-sequence.tsx";
@@ -28,8 +29,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+const beginPrompt = () => screen.getByRole("button", { name: "Press any key to begin" });
 const illustration = (container: HTMLElement) =>
-  container.querySelector('img[alt="Illustration of a classic Mac 128K."]')!;
+  container.querySelector('img[alt="Illustration of a classic Mac 128K"]')!;
 
 async function renderWaitingForInput() {
   const view = render(<StartupSequence />);
@@ -118,13 +120,13 @@ test("pressing and releasing a key with the Command key held does not prime audi
 test("pressing the mouse button primes audio and plays the key down sound, and releasing it plays the key up sound and begins the startup sequence", async () => {
   await renderWaitingForInput();
 
-  fireEvent.pointerDown(document, { pointerType: "mouse" });
+  pressWithMouse(beginPrompt());
 
   expect(primeAudio).toHaveBeenCalledOnce();
   expect(playKeyDownSound).toHaveBeenCalledOnce();
   expect(playStartupChimeSound).not.toHaveBeenCalled();
 
-  fireEvent.pointerUp(document, { pointerType: "mouse" });
+  fireEvent.pointerUp(beginPrompt(), MOUSE_PRESS_INIT);
 
   expect(playKeyUpSound).toHaveBeenCalledOnce();
   expect(playStartupChimeSound).toHaveBeenCalledOnce();
@@ -154,6 +156,47 @@ test("a tap primes audio, plays the key press sound, and begins the startup sequ
   expect(playStartupChimeSound).toHaveBeenCalledOnce();
 });
 
+test.each(SCREEN_READER_ACTIVATIONS)(
+  "a screen reader's activate action on the begin prompt in %s primes audio and begins the startup sequence without playing a key sound",
+  async (_, activate) => {
+    await renderWaitingForInput();
+    activate(beginPrompt());
+
+    expect(primeAudio).toHaveBeenCalledOnce();
+    expect(playStartupChimeSound).toHaveBeenCalledOnce();
+    expect(playKeyDownSound).not.toHaveBeenCalled();
+    expect(playKeyUpSound).not.toHaveBeenCalled();
+  },
+);
+
+test("the `click` event of a mouse press that began before the begin prompt appeared does not begin the startup sequence", async () => {
+  await renderWaitingForInput();
+  fireEvent.click(beginPrompt(), { detail: 1 });
+
+  expect(playStartupChimeSound).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["Enter", "Enter"],
+  ["Space", " "],
+])(
+  "pressing the %s key on the begin prompt prevents its default action, so the browser does not dispatch a `click` event before the key is released",
+  async (_, key) => {
+    await renderWaitingForInput();
+    expect(fireEvent.keyDown(beginPrompt(), { key })).toBe(false);
+  },
+);
+
+test("pressing an activation key with a modifier on the begin prompt does not prevent its default action", async () => {
+  await renderWaitingForInput();
+  expect(fireEvent.keyDown(beginPrompt(), { key: " ", altKey: true })).toBe(true);
+});
+
+test("the begin prompt takes the focus when it appears", async () => {
+  await renderWaitingForInput();
+  expect(document.activeElement).toBe(beginPrompt());
+});
+
 test("the illustration is hidden from assistive technology while the loading cover shows the loading indicator and the begin prompt", async () => {
   const { container } = render(<StartupSequence />);
 
@@ -164,13 +207,13 @@ test("the illustration is hidden from assistive technology while the loading cov
     await Promise.resolve();
   });
 
-  expect(screen.getByText("Press any key to begin")).toBeDefined();
+  expect(beginPrompt()).toBeDefined();
   expect(illustration(container).closest("[aria-hidden]")).not.toBeNull();
 });
 
 test("the begin prompt is one element containing only its text", async () => {
   await renderWaitingForInput();
-  expect(screen.getByText("Press any key to begin").childElementCount).toBe(0);
+  expect(beginPrompt().childElementCount).toBe(0);
 });
 
 test("unmounting stops listening for the begin gesture", async () => {

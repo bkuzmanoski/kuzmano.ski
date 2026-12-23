@@ -1,6 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { stubMatchMedia } from "#/test-utils/match-media.ts";
+
 import { computedColorOf } from "../computed-color.ts";
 
 import { FADE_IN_DURATION_MS, sleep, sleepOnIdle, useSleepState, wake } from "./lifecycle.ts";
@@ -106,6 +108,22 @@ describe("screensaver lifecycle", () => {
     completeFadeIn();
     act(wake);
     alert.remove();
+  });
+
+  test("prevents idle sleep on a touch-only device but allows user-requested sleep", () => {
+    const state = getState();
+
+    stubMatchMedia()(true);
+    act(sleepOnIdle);
+
+    expect(state()).toBe("awake");
+
+    act(sleep);
+
+    expect(state()).toBe("falling-asleep");
+
+    completeFadeIn();
+    act(wake);
   });
 
   test("adds a `theme-color` `<meta>` with the computed value of the `--color-screensaver-backdrop` custom property on `sleep`, and removes it on `wake`", () => {

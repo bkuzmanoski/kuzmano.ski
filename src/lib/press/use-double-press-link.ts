@@ -1,29 +1,27 @@
 import { useRef } from "react";
 
+import { useTimer } from "../hooks/use-timer.ts";
 import { isBrowserHandledClick, isFollowingLink } from "../link.ts";
 
 import { isPointerClick, isRepeatClick, isSimulatedMouseDown } from "./press.ts";
-import { useDoublePress } from "./use-double-press.ts";
+import { DOUBLE_PRESS_INTERVAL_MS, useDoublePress } from "./use-double-press.ts";
+import { useTrailingClick } from "./use-trailing-click.ts";
 
-import type { MouseEvent as ReactMouseEvent } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 
 /**
- * Opens a link with `onOpen` after a double press instead of navigating on a single press. Returns the `useDoublePress`
- * handlers along with `onMouseDown` and `onClick` handlers for the link.
+ * Returns event handlers that open a link with `onOpen` on a double press instead of navigating on a single press.
  *
- * A modified or non-primary press does not call `onOpen`, and its `click` keeps its default behavior. `onMouseDown`
- * prevents the default action of its `mousedown`, so the link does not take the focus and handlers merged after this
- * one can detect the prevented press.
+ * Also calls `onOpen` for a screen reader's activate action: immediately for non-pointer or simulated clicks (Safari,
+ * Firefox, and Chrome), and after `DOUBLE_PRESS_INTERVAL_MS` for a tap on an already-focused link (VoiceOver on iOS,
+ * which focuses a link when its cursor reaches it and dispatches a single tap).
  *
- * `onClick` calls `onOpen` at once for a click without a corresponding press, such as a screen reader's activate action
- * in Safari and Firefox (see `isPointerClick`), and for the click of a simulated press (see `isSimulatedMouseDown`), as
- * a second press does not follow either.
+ * Modified and non-primary presses keep their default `click` behavior without calling `onOpen`, and prevent the
+ * default action of `mousedown` so the link does not take the focus and handlers merged after these can detect them.
+ * Clicks dispatched by `followLink` also keep their default behavior.
  *
- * `isPressOpenable` describes the latest press. While it returns `false`, a double press does not call `onOpen`, and
- * `onClick` prevents the default action of a click that `isPointerClick` accepts. A click without a press ignores it,
- * as a click from Safari or Firefox does not belong to that press.
- *
- * `onClick` does not call `onOpen` for a click dispatched by `followLink`, or prevent that click's default action.
+ * `isPressOpenable` describes the latest press (e.g., `false` after a drag). When it returns `false`, pointer presses
+ * do not call `onOpen` or navigate, whereas clicks without a press ignore it as they do not belong to that press.
  */
 export function useDoublePressLink({
   isPressOpenable = () => true,
@@ -32,11 +30,27 @@ export function useDoublePressLink({
   isPressOpenable?: () => boolean;
   onOpen: () => void;
 }) {
+  const openTimer = useTimer();
   const isSimulatedPressRef = useRef(false);
+  const tapOnFocusedLink = useTrailingClick();
   const doublePressHandlers = useDoublePress({
     acceptsDoublePress: (event) => isPressOpenable() && !isBrowserHandledClick(event),
     onDoublePress: onOpen,
   });
+
+  // Reads the focus before the link's other handlers can move it.
+  function onPointerDownCapture(event: ReactPointerEvent) {
+    openTimer.cancel();
+
+    if (event.pointerType === "touch" && document.activeElement === event.currentTarget) {
+      tapOnFocusedLink.recordPress();
+    }
+  }
+
+  function onPointerUp(event: ReactPointerEvent) {
+    doublePressHandlers.onPointerUp(event);
+    tapOnFocusedLink.onPointerUp(event);
+  }
 
   function onMouseDown(event: ReactMouseEvent) {
     isSimulatedPressRef.current = isSimulatedMouseDown(event);
@@ -51,6 +65,8 @@ export function useDoublePressLink({
       return;
     }
 
+    const isTapOnFocusedLink = tapOnFocusedLink.consume(event);
+
     if (!isPressOpenable() && isPointerClick(event)) {
       event.preventDefault();
       return;
@@ -62,10 +78,17 @@ export function useDoublePressLink({
       event.preventDefault();
     }
 
-    if (!isBrowserHandled && (!isPointerClick(event) || isSimulatedPressRef.current)) {
+    if (isBrowserHandled) {
+      return;
+    }
+
+    if (!isPointerClick(event) || isSimulatedPressRef.current) {
       onOpen();
+    } else if (isTapOnFocusedLink) {
+      // Waits so the second tap of a double tap does not land on what the first one opened.
+      openTimer.start(onOpen, DOUBLE_PRESS_INTERVAL_MS);
     }
   }
 
-  return { ...doublePressHandlers, onMouseDown, onClick };
+  return { ...doublePressHandlers, onPointerDownCapture, onPointerUp, onMouseDown, onClick, onBlur: openTimer.cancel };
 }

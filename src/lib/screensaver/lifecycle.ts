@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import { isTouchOnly } from "../device.ts";
 import { createEmitter } from "../emitter.ts";
 
 import { clearScreensaverThemeColor, setScreensaverThemeColor } from "./theme-color.ts";
@@ -42,11 +43,14 @@ export function sleep() {
 }
 
 /**
- * Puts the desktop to sleep once the user has gone idle, unless an alert is waiting on them as an alert opened with
- * `showModal()` sits in the browser's top layer, above any stacking context the screensaver can claim.
+ * Puts the desktop to sleep when the user is idle. Does not sleep when:
+ *
+ * - The device is touch-only, as TalkBack and VoiceOver on iOS do not dispatch pointer or key events while the user
+ *   reads or navigates, so they would be mistaken for idle.
+ * - A dialog is open, as modal dialogs render in the browser's top layer, above the screensaver.
  */
 export function sleepOnIdle() {
-  if (!document.querySelector("dialog[open]")) {
+  if (!isTouchOnly() && !document.querySelector("dialog[open]")) {
     sleep();
   }
 }

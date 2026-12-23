@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { SCREENSAVER_IDLE_DELAY_MS } from "#/config/desktop.ts";
 import { playKeyPressSounds } from "#/lib/audio/key-press-sounds.ts";
 import { loadKeySounds } from "#/lib/audio/sounds.ts";
 import { cx } from "#/lib/class-names.ts";
+import { focusWithTabIndexUntilBlur } from "#/lib/focus.ts";
 import { useEventListeners } from "#/lib/hooks/use-event-listeners.ts";
 import { useIdleTimeout } from "#/lib/hooks/use-idle-timeout.ts";
 import { usePrefersReducedMotion } from "#/lib/hooks/use-prefers-reduced-motion.ts";
@@ -53,7 +54,47 @@ function Flock() {
 
   useEffect(() => startFlockAnimation(flight, canvasRef.current!), [flight]);
 
-  return <canvas ref={canvasRef} className={styles.flock} />;
+  return <canvas ref={canvasRef} className={styles.flock} aria-hidden />;
+}
+
+// Focuses the returned ref's element when `isActive` becomes `true`, then returns the focus to the element that
+// previously held it when `isActive` becomes `false`.
+//
+// The layout effect reads the focused element before the browser blurs it for being in the inert desktop, and returns
+// the focus after React removes the desktop's `inert` attribute.
+function useFocusWhileActive(isActive: boolean) {
+  const targetRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<{ element: HTMLElement; isFocusVisible: boolean } | null>(null);
+
+  useLayoutEffect(() => {
+    if (isActive) {
+      const { activeElement } = document;
+
+      // Strict Mode runs the effect twice on mount, and the wake button already has the focus the second time.
+      if (activeElement === targetRef.current) {
+        return;
+      }
+
+      previousFocusRef.current =
+        activeElement instanceof HTMLElement && activeElement !== document.body
+          ? { element: activeElement, isFocusVisible: activeElement.matches(":focus-visible") }
+          : null;
+
+      targetRef.current?.focus({ preventScroll: true });
+    } else if (previousFocusRef.current) {
+      const { element, isFocusVisible } = previousFocusRef.current;
+      const focusOptions = { preventScroll: true, focusVisible: isFocusVisible };
+
+      previousFocusRef.current = null;
+      element.focus(focusOptions);
+
+      if (document.activeElement !== element) {
+        focusWithTabIndexUntilBlur(element, focusOptions); // The element was focusable only until the wake button took the focus (e.g., the content that the skip link focuses).
+      }
+    }
+  }, [isActive]);
+
+  return targetRef;
 }
 
 export function Screensaver() {
@@ -62,10 +103,12 @@ export function Screensaver() {
   const prefersReducedMotion = usePrefersReducedMotion();
   const pressSoundHandlers = usePressSound({ defersTouchPressSound: true }); // A touch dismisses the screensaver at its `click`, so its sound waits for it.
 
-  const isIdleSleepEnabled = isStartupSequenceComplete && !prefersReducedMotion && sleepState === "awake";
   const isActive = sleepState !== "awake";
-  const isDismissible = sleepState === "asleep";
 
+  const wakeButtonRef = useFocusWhileActive(isActive);
+
+  const isIdleSleepEnabled = isStartupSequenceComplete && !prefersReducedMotion && sleepState === "awake";
+  const isDismissible = sleepState === "asleep";
   const dismissHandlers = isDismissible
     ? mergeHandlers(pressSoundHandlers, { onClick: wake, onPointerMove: wakeOnPointerMove })
     : undefined;
@@ -93,13 +136,15 @@ export function Screensaver() {
   );
 
   return (
-    <div
-      style={SCREENSAVER_STYLE}
-      className={cx(styles.screensaver, isActive && styles.active)}
-      aria-hidden
-      {...dismissHandlers}
-    >
-      {isActive && <Flock />}
+    <div style={SCREENSAVER_STYLE} className={cx(styles.screensaver, isActive && styles.active)} {...dismissHandlers}>
+      {isActive && (
+        <>
+          <Flock />
+          {/* Covers the screensaver so a screen reader finds it wherever the user touches. Its `click` bubbles to the
+              handlers above. */}
+          <button ref={wakeButtonRef} type="button" className={styles.wakeButton} aria-label="Wake from screensaver" />
+        </>
+      )}
       <div className={styles.safariThemeColorFix} />
     </div>
   );

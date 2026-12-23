@@ -10,7 +10,7 @@ import { PRIVACY_ROUTE } from "#/config/navigation.ts";
 import { SITE_URL } from "#/config/site.ts";
 import { ContentLink } from "#/features/content/content-link.tsx";
 import { useRenderedEntry } from "#/lib/content/rendered-entry.ts";
-import { focusAfterClosingAlert } from "#/lib/focus.ts";
+import { focusAfterClosingAlert, focusOnMount } from "#/lib/focus.ts";
 import { useForm } from "#/lib/forms/use-form.ts";
 import { useInputField } from "#/lib/forms/use-input-field.ts";
 import { EMPTY_MEMBERSHIP, WAITLIST_SCHEMA } from "#/lib/waitlist/membership.ts";
@@ -28,8 +28,6 @@ interface Prompt {
 }
 
 export const JOINING_MESSAGE = "Adding you to the list…";
-
-const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 export function Waitlist({
   list,

@@ -102,7 +102,6 @@ export const DesktopIcon = memo(function Icon({
   onKeyDown: (event: KeyboardEvent, iconDefinition: IconDefinition) => void;
 }) {
   const hasMovedRef = useRef(false);
-
   const pressSoundHandlers = usePressSound();
   const doublePressLinkHandlers = useDoublePressLink({
     isPressOpenable: () => !hasMovedRef.current,
@@ -133,6 +132,8 @@ export const DesktopIcon = memo(function Icon({
     },
   });
 
+  const mergedHandlers = mergeHandlers(pressSoundHandlers, dragHandlers, doublePressLinkHandlers);
+
   return (
     <a
       href={iconHref(iconDefinition)}
@@ -145,13 +146,17 @@ export const DesktopIcon = memo(function Icon({
       aria-keyshortcuts="Alt+O"
       data-icon={iconDefinition.id}
       onDragStart={(event) => event.preventDefault()}
-      // Runs ahead of the drag and double-press handlers, so every primary press starts out unmoved.
+      {...mergedHandlers}
+      // Clears the previous drag state ahead of the drag and double-press handlers for each new primary press. Calls
+      // the merged handler instead of being merged, as `react-hooks/refs` rejects passing a handler that uses a ref to
+      // `mergeHandlers`.
       onPointerDownCapture={(event) => {
         if (isPrimaryPress(event)) {
           hasMovedRef.current = false;
         }
+
+        mergedHandlers.onPointerDownCapture(event);
       }}
-      {...mergeHandlers(pressSoundHandlers, dragHandlers, doublePressLinkHandlers)}
       onFocus={() => onSelect(iconDefinition)}
       onKeyDown={(event) => onKeyDown(event, iconDefinition)}
     >

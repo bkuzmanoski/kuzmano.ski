@@ -315,16 +315,6 @@ html {
   background-color: var(--color-desktop-background);
 
   -webkit-tap-highlight-color: transparent;
-
-  &[data-startup-sequence-overlay]::before {
-    content: "";
-
-    position: fixed;
-    z-index: var(--layer-startup-sequence);
-    inset: 0;
-
-    background: var(--color-startup-sequence-backdrop);
-  }
 }
 
 body {
@@ -337,6 +327,23 @@ body {
   text-rendering: optimizelegibility;
 
   -webkit-font-smoothing: antialiased;
+}
+
+html[data-startup-sequence-overlay] {
+  &::before {
+    content: "";
+
+    position: fixed;
+    z-index: var(--layer-startup-sequence);
+    inset: 0;
+
+    background: var(--color-startup-sequence-backdrop);
+  }
+
+  /* Hides the covered desktop from screen readers before hydration, when the desktop is not yet inert. */
+  & body {
+    visibility: hidden;
+  }
 }
 
 h1,

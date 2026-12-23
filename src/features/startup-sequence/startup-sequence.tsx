@@ -14,11 +14,14 @@ import { playKeyPressSounds } from "#/lib/audio/key-press-sounds.ts";
 import { playKeyDownSound, playKeyPressSound, playKeyUpSound, playStartupChimeSound } from "#/lib/audio/sounds.ts";
 import { cx } from "#/lib/class-names.ts";
 import { isTouchOnly } from "#/lib/device.ts";
+import { focusOnMount } from "#/lib/focus.ts";
 import { insetFromViewport, insetToViewport, viewportSize } from "#/lib/geometry.ts";
 import type { Inset, Transform } from "#/lib/geometry.ts";
 import { useClientValue } from "#/lib/hooks/use-client-value.ts";
 import { useEventListeners } from "#/lib/hooks/use-event-listeners.ts";
 import { getPrefersReducedMotion } from "#/lib/hooks/use-prefers-reduced-motion.ts";
+import { isActivationKey } from "#/lib/keys.ts";
+import { isPointerClick, isSimulatedMouseDown } from "#/lib/press/press.ts";
 import {
   whenDisplayGlassLayerReady,
   whenFontReady,
@@ -220,13 +223,24 @@ function StartupSequenceContent() {
 
       document.addEventListener("keydown", onKeyDown, eventListenerOptions);
       document.addEventListener("pointerdown", onPointerDown, eventListenerOptions);
+      document.addEventListener("mousedown", onMouseDown, eventListenerOptions);
       document.addEventListener("pointerup", onPointerUp, eventListenerOptions);
+      document.addEventListener("click", onClick, eventListenerOptions);
     });
 
     let isMouseButtonPressed = false;
+    let hasPlayedMousePressSound = false;
 
     function onKeyDown(event: KeyboardEvent) {
-      if (!event.repeat && isBeginKey(event)) {
+      if (!isBeginKey(event)) {
+        return;
+      }
+
+      if (isActivationKey(event.key)) {
+        event.preventDefault(); // The browser would otherwise dispatch a `click` to the focused begin prompt before the key is released.
+      }
+
+      if (!event.repeat) {
         primeAudio();
         playKeyPressSounds(event, { onRelease: runSequence, signal: controller.signal });
       }
@@ -236,14 +250,25 @@ function StartupSequenceContent() {
       if (event.pointerType === "mouse") {
         isMouseButtonPressed = true;
         primeAudio();
+      }
+    }
+
+    // Plays the sound here instead of on `pointerdown`, as only `mousedown` separates a mouse press from the press that
+    // Chrome simulates for a screen reader's activate action, which does not play a sound.
+    function onMouseDown(event: MouseEvent) {
+      if (isMouseButtonPressed && !hasPlayedMousePressSound && !isSimulatedMouseDown(event)) {
+        hasPlayedMousePressSound = true;
         playKeyDownSound();
       }
     }
 
     function onPointerUp(event: PointerEvent) {
       if (event.pointerType === "mouse") {
-        if (isMouseButtonPressed) {
+        if (hasPlayedMousePressSound) {
           playKeyUpSound();
+        }
+
+        if (isMouseButtonPressed) {
           runSequence();
         }
 
@@ -253,6 +278,15 @@ function StartupSequenceContent() {
       primeAudio();
       playKeyPressSound();
       runSequence();
+    }
+
+    // Handles a screen reader's activate action in Safari and Firefox, which dispatch its `click` without pointer
+    // events. Ignores the `click` of a press that began before the begin prompt appeared.
+    function onClick(event: MouseEvent) {
+      if (!isPointerClick(event)) {
+        primeAudio();
+        runSequence();
+      }
     }
 
     function runSequence() {
@@ -336,7 +370,7 @@ function StartupSequenceContent() {
         >
           <picture className={styles.bodyMacintoshIllustration}>
             <source srcSet={bodyMacintoshIllustrationAvifUrl} type="image/avif" />
-            <img ref={bodyImageRef} alt="Illustration of a classic Mac 128K." src={bodyMacintoshIllustrationWebpUrl} />
+            <img ref={bodyImageRef} alt="Illustration of a classic Mac 128K" src={bodyMacintoshIllustrationWebpUrl} />
           </picture>
           <DiskActivityIndicatorMacintoshIllustration
             style={{
@@ -359,7 +393,14 @@ function StartupSequenceContent() {
         <>
           <div className={styles.loadingCover} />
           <div className={styles.loadingContent}>
-            {phase === "waiting-for-input" ? <div className={styles.prompt}>{beginPrompt}</div> : <LoadingIndicator />}
+            {phase === "waiting-for-input" ? (
+              // Takes the focus so that a screen reader announces it.
+              <button ref={focusOnMount} type="button" className={styles.prompt}>
+                {beginPrompt}
+              </button>
+            ) : (
+              <LoadingIndicator />
+            )}
           </div>
         </>
       )}

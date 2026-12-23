@@ -1,10 +1,16 @@
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { playClickSound, playKeyDownSound, playKeyUpSound } from "#/lib/audio/sounds.ts";
 import { FADE_IN_DURATION_MS, sleep, wake } from "#/lib/screensaver/lifecycle.ts";
 import { stubCanvasContext, stubImageLoad } from "#/test-utils/canvas.ts";
-import { SECOND_TOUCH_PRESS_INIT, TOUCH_PRESS_INIT, pressWithMouse } from "#/test-utils/press.ts";
+import {
+  SCREEN_READER_ACTIVATIONS,
+  SECOND_TOUCH_PRESS_INIT,
+  TOUCH_PRESS_INIT,
+  pressWithMouse,
+} from "#/test-utils/press.ts";
 import { advanceTimersBy } from "#/test-utils/timers.ts";
 
 import { SPRITE_SIZE_PX, TOAST_SPEED_PX_PER_S } from "./flock.ts";
@@ -45,6 +51,7 @@ function raise() {
   return container.firstElementChild!;
 }
 
+const wakeButton = () => screen.getByRole("button", { name: "Wake from screensaver" });
 const flockIn = (screensaver: Element) => screensaver.querySelector("canvas");
 
 function renderControlUnderneath() {
@@ -99,6 +106,48 @@ test.each([
   dismiss(screensaver);
 
   expect(flockIn(screensaver)).toBeNull();
+});
+
+test.each(SCREEN_READER_ACTIVATIONS)(
+  "a screen reader's activate action on the wake button in %s dismisses the screensaver without playing the click sound",
+  (_, activate) => {
+    const screensaver = raise();
+
+    activate(wakeButton());
+
+    expect(flockIn(screensaver)).toBeNull();
+    expect(playClickSound).not.toHaveBeenCalled();
+  },
+);
+
+test("the wake button takes the focus when the screensaver rises, and dismissing the screensaver returns the focus to the control underneath", () => {
+  const { control } = renderControlUnderneath();
+
+  raise();
+
+  expect(document.activeElement).toBe(wakeButton());
+
+  act(wake);
+
+  expect(document.activeElement).toBe(control);
+});
+
+test("dismissing the screensaver returns the focus to the control underneath when it mounted while asleep in `StrictMode`", () => {
+  const { control } = renderControlUnderneath();
+
+  act(sleep);
+  fadeIn();
+  render(
+    <StrictMode>
+      <Screensaver />
+    </StrictMode>,
+  );
+
+  expect(document.activeElement).toBe(wakeButton());
+
+  act(wake);
+
+  expect(document.activeElement).toBe(control);
 });
 
 test("a pointer move with a button pressed does not dismiss the screensaver", () => {

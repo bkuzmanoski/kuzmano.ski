@@ -1,10 +1,12 @@
 import { useEffect, useEffectEvent } from "react";
 
-const ACTIVITY_EVENTS = ["keydown", "pointerdown", "pointermove", "wheel"] as const;
+// Includes `focusin` and `scroll` as screen readers can navigate the page without dispatching key or pointer events,
+// while still moving focus or scrolling elements into view.
+const ACTIVITY_EVENTS = ["focusin", "keydown", "pointerdown", "pointermove", "scroll", "wheel"] as const;
 
 /**
- * Calls `onIdle` once `delayMs` has passed without any sign of the user. Listens in the capture phase so activity
- * counts even where a handler below stops the event.
+ * Calls `onIdle` once `delayMs` has passed without user activity. Listens in the capture phase so events stopped by
+ * descendants and non-bubbling `scroll` events on elements still reset the timer.
  */
 export function useIdleTimeout(delayMs: number, isEnabled: boolean, onIdle: () => void) {
   const reportIdle = useEffectEvent(onIdle);

@@ -10,6 +10,7 @@ import { WindowLayer } from "#/features/window-manager/window-layer.tsx";
 import { WindowManagerProvider } from "#/features/window-manager/window-manager-provider.tsx";
 import { useAudioUnlock } from "#/lib/audio/context.ts";
 import { useAudioSessionType } from "#/lib/audio/session.ts";
+import { useSleepState } from "#/lib/screensaver/lifecycle.ts";
 import { usePreventViewportPanOnTextFieldFocus } from "#/lib/software-keyboard/use-prevent-viewport-pan-on-text-field-focus.ts";
 import { useViewportHeightAboveSoftwareKeyboard } from "#/lib/software-keyboard/use-viewport-height-above-software-keyboard.ts";
 import { useIsStartupSequenceComplete } from "#/lib/startup-sequence/lifecycle.ts";
@@ -28,14 +29,16 @@ export function Desktop() {
   usePreventViewportPanOnTextFieldFocus(); // Stops iOS from panning the page to reveal a focused field, which the resize above makes unnecessary (see `/src/lib/software-keyboard/use-prevent-viewport-pan-on-text-field-focus.ts`).
 
   const isStartupSequenceComplete = useIsStartupSequenceComplete();
+  const isAwake = useSleepState() === "awake";
+
   const desktopStyle: StyleWithVars = {
     "--duration-desktop-reveal-step": `${useMotionDurations().desktopReveal}ms`,
   };
 
   return (
     <WindowManagerProvider layout={WINDOW_LAYOUT} initialRoute={INITIAL_WINDOW_ROUTE}>
-      {/* `inert` keeps the desktop inaccessible to focus and screen readers until the startup sequence finishes. */}
-      <div className={styles.desktop} style={desktopStyle} inert={!isStartupSequenceComplete}>
+      {/* `inert` keeps the desktop inaccessible to focus and screen readers while it is covered by the startup sequence or the screensaver. */}
+      <div className={styles.desktop} style={desktopStyle} inert={!isStartupSequenceComplete || !isAwake}>
         <SkipLink />
         <SiteIndex />
         <MenuBar />

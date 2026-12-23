@@ -18,9 +18,15 @@ export function pressWithMouse(element: Element) {
   return fireEvent.mouseDown(element, { button: 0, detail: 1 });
 }
 
-// The events each browser dispatches for a screen reader's activate action, which differ from a press with a pointing
-// device (see `isPointerClick` and `isSimulatedMouseDown` in `/src/lib/press/press.ts`). Each helper returns `false`
-// when a listener prevents the default action of the `click`.
+/** Dispatches a complete press (`pointerdown`, `pointerup`, and `click` events) without mouse down or up events. */
+export function pressAndRelease(element: Element, init: PointerEventInit) {
+  fireEvent.pointerDown(element, init);
+  fireEvent.pointerUp(element, init);
+  fireEvent.click(element, { detail: 1 });
+}
+
+// Screen-reader activation events differ by browser and from pointing-device presses (see `isPointerClick` and
+// `isSimulatedMouseDown` in `/src/lib/press/press.ts`). Each helper below returns `false` if the `click` is canceled.
 
 /**
  * Simulates a Chrome screen-reader activation (mouse pointer events with `detail: 0`, followed by a `click` with
