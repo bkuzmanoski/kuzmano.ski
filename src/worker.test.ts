@@ -67,7 +67,7 @@ vi.mock("@tanstack/react-start/server", () => ({
   },
 }));
 
-const { default: worker } = await import("./worker.ts");
+const { default: worker, ...namedExports } = await import("./worker.ts");
 
 const ORIGIN = "https://example.com";
 const DOCUMENT = "<!DOCTYPE html><title>A title</title>";
@@ -470,6 +470,10 @@ describe("bypassing the Asset Worker", () => {
     await expect(response.text()).resolves.toBe(RENDERED_DOCUMENT);
     expect(requestedPaths).toStrictEqual([]);
   });
+});
+
+test("the Worker entry exports the class of its Durable Object, and no other names", () => {
+  expect(Object.keys(namedExports)).toEqual(["DailyCounter"]); // The runtime treats every other named export as a handler.
 });
 
 describe("the site's content signals", () => {

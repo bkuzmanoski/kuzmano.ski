@@ -1,4 +1,5 @@
-import { COLLECTIONS, PAGE_SLUGS } from "#/config/content.ts";
+import { COLLECTIONS, DESTINATION_PAGE_SLUGS, SUPPLEMENTARY_PAGE_SLUGS } from "#/config/content.ts";
+import type { PageSlug } from "#/config/content.ts";
 import { FEATURE_ROUTE_SPECS } from "#/config/feature-routes.ts";
 import { CONTENT_SIGNAL, SITE_DESCRIPTION, SITE_NAME, SITE_USE_CASES } from "#/config/site.ts";
 import { parseFrontmatter } from "#/lib/content/frontmatter.ts";
@@ -29,6 +30,9 @@ const LLMS_TXT_BODY_PARAGRAPH = paragraphOf([
 ]);
 
 const WHEN_TO_USE_SECTION_HEADING = "When to use this site";
+const PAGES_SECTION_HEADING = "Pages";
+const OPTIONAL_SECTION_HEADING = "Optional"; // Agents can skip the links under this reserved heading.
+
 const WHEN_TO_USE_ITEMS: Array<Array<ContentNode>> = [
   ...SITE_USE_CASES.map((useCase) => [textParagraph(useCase)]),
   [
@@ -39,8 +43,6 @@ const WHEN_TO_USE_ITEMS: Array<Array<ContentNode>> = [
     ]),
   ],
 ];
-const PAGES_SECTION_HEADING = "Pages";
-const OPTIONAL_SECTION_HEADING = "Optional";
 
 function tokenNoteFor(markdownFilePath: string, tokenCounts: MarkdownTokenCounts): string {
   const tokenCount = tokenCounts[markdownFilePath];
@@ -72,10 +74,14 @@ const sectionOf = (heading: string, items: Array<Array<ContentNode>>): Array<Con
 
 export function llmsTxtFor({ pages, collections }: AuthoredContent, tokenCounts: MarkdownTokenCounts): string {
   const publishedPages = publishedEntries(pages.entries);
-  const pageItems = PAGE_SLUGS.flatMap((slug) => {
-    const entry = publishedPages.find((candidate) => candidate.slug === slug);
-    return entry ? [entryListItemOf(entry, pageRoute(slug), tokenCounts)] : [];
-  });
+
+  const pageItemsFor = (slugs: ReadonlyArray<PageSlug>) =>
+    slugs.flatMap((slug) => {
+      const entry = publishedPages.find((candidate) => candidate.slug === slug);
+      return entry ? [entryListItemOf(entry, pageRoute(slug), tokenCounts)] : [];
+    });
+
+  const pageItems = pageItemsFor(DESTINATION_PAGE_SLUGS);
   const listedCollections = Object.entries(COLLECTIONS)
     .map(([name, { title }]) => ({
       name,
@@ -87,6 +93,7 @@ export function llmsTxtFor({ pages, collections }: AuthoredContent, tokenCounts:
     .filter(({ entries }) => entries.length > 0);
   const optionalItems = [
     listItemOf(FEATURE_ROUTE_SPECS.contact.title, CONTACT_PAGE_URL, [FEATURE_ROUTE_SPECS.contact.description]),
+    ...pageItemsFor(SUPPLEMENTARY_PAGE_SLUGS),
     listItemOf("Atom feed", canonicalUrl(SITE_FEED.path), ["New entries across the site."]),
   ];
 

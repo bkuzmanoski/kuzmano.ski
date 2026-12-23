@@ -2,11 +2,11 @@ import { expect, test } from "vitest";
 
 import { alertFor } from "./prompt.ts";
 
-const FAILURE = { kind: "failed", message: "The message couldn’t be sent.", suggestDirectEmail: true } as const;
+const FAILURE = { kind: "failed", message: "Your message couldn’t be sent.", suggestDirectEmail: true } as const;
 
 test("the alert message for a failure with `suggestDirectEmail` includes the email address", () => {
   expect(alertFor(FAILURE, "inbox@example.com").message).toBe(
-    "The message couldn’t be sent. You can write directly to inbox@example.com instead.",
+    "Your message couldn’t be sent. You can write directly to inbox@example.com instead.",
   );
 });
 

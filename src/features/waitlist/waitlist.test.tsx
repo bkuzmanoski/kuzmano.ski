@@ -1,27 +1,29 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { PRIVACY_ROUTE } from "#/config/navigation.ts";
 import { SITE_URL } from "#/config/site.ts";
 import { RenderedEntryContext } from "#/lib/content/rendered-entry.ts";
+import type { TokenRequest } from "#/lib/turnstile/request-token.ts";
+import { TURNSTILE_TOKEN_HEADER } from "#/lib/turnstile/token.ts";
 import { fallbackText } from "#/lib/waitlist/render-fallback.ts";
 import { descriptionTextOf } from "#/test-utils/accessibility.ts";
 import { jsonBodyOfFirstRequest } from "#/test-utils/fetch.ts";
+import { renderInRouterContext } from "#/test-utils/router-context.tsx";
 
 import { JOINING_MESSAGE, Waitlist } from "./waitlist.tsx";
 
 import type { ReactNode } from "react";
 
+const fetchMock = vi.fn<typeof fetch>();
+const requestTurnstileToken = vi.hoisted(() => vi.fn<(request: TokenRequest) => Promise<string | null>>());
 const playErrorSound = vi.hoisted(() => vi.fn());
 const playSuccessSound = vi.hoisted(() => vi.fn());
 
+vi.mock("#/lib/turnstile/request-token.ts", () => ({ requestTurnstileToken }));
 vi.mock("#/lib/audio/sounds.ts", async (importOriginal) =>
   (await import("#/test-utils/audio.ts")).audioModuleMock(importOriginal, { playErrorSound, playSuccessSound }),
 );
-
-const ROUTE = "/collection/entry";
-const EMAIL_ADDRESS = "user@example.com";
-
-const fetchMock = vi.fn<typeof fetch>();
 
 let respond: (response: Response) => void;
 let joinResponse: Promise<Response>;
@@ -36,12 +38,18 @@ beforeEach(() => {
 
   fetchMock.mockReset();
   fetchMock.mockImplementation(() => joinResponse);
+  requestTurnstileToken.mockReset();
+  requestTurnstileToken.mockResolvedValue(TOKEN);
   playErrorSound.mockClear();
   playSuccessSound.mockClear();
 });
 
+const ROUTE = "/collection/entry";
+const EMAIL_ADDRESS = "user@example.com";
+const TOKEN = "token";
+
 const renderWaitlist = (children?: ReactNode, { list = "List", title }: { list?: string; title?: string } = {}) =>
-  render(
+  renderInRouterContext(
     <RenderedEntryContext value={{ route: ROUTE }}>
       <Waitlist list={list} title={title}>
         {children}
@@ -127,7 +135,7 @@ test("a failed submission shows an error in an alert and preserves the entered e
   renderWaitlist();
   await join();
 
-  await expect(alertMessage()).resolves.toMatch(/couldn’t be joined/);
+  await expect(alertMessage()).resolves.toMatch(/couldn’t be added to the list/);
   expect(playErrorSound).toHaveBeenCalled();
 
   dismissAlert();
@@ -184,6 +192,52 @@ test("the form is covered and inert while the submission is in flight", async ()
   release(new Response(null, { status: 204 }));
   await waitFor(() => expect(document.querySelector("[data-loading-indicator]")).toBeNull());
   expect(field().closest("[inert]")).not.toBeNull();
+});
+
+test("a submission includes a token, and Turnstile does not run before one is submitted", async () => {
+  renderWaitlist();
+
+  expect(requestTurnstileToken).not.toHaveBeenCalled();
+
+  await join();
+
+  expect(new Headers(fetchMock.mock.calls[0]![1]?.headers).get(TURNSTILE_TOKEN_HEADER)).toBe(TOKEN);
+});
+
+test("canceling a challenge that requires interaction preserves the email address and returns the focus to the form", async () => {
+  requestTurnstileToken.mockImplementation(
+    ({ signal, onInteractionChange }) =>
+      new Promise((resolve) => {
+        signal.addEventListener("abort", () => {
+          onInteractionChange?.(false);
+          resolve(null);
+        });
+        onInteractionChange?.(true);
+      }),
+  );
+  renderWaitlist();
+  fill(EMAIL_ADDRESS);
+  joinButton().focus();
+  fireEvent.click(joinButton());
+
+  const alert = await screen.findByRole("alertdialog", { name: /Verify you are human/ });
+
+  fireEvent.click(within(alert).getByRole("button", { name: "Cancel" }));
+  await act(() => Promise.resolve());
+
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(document.activeElement).toBe(joinButton());
+  expect(field()).toHaveProperty("value", EMAIL_ADDRESS);
+  expect(playSuccessSound).not.toHaveBeenCalled();
+});
+
+test("the waitlist links to the privacy page after its children", () => {
+  renderWaitlist(<p>A paragraph.</p>);
+
+  const privacyLink = screen.getByRole("link");
+
+  expect(privacyLink.getAttribute("href")).toBe(PRIVACY_ROUTE);
+  expect(privacyLink.previousElementSibling).toBe(screen.getByText("A paragraph."));
 });
 
 test("the waitlist is labeled by its title and contains its children", () => {

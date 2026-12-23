@@ -6,7 +6,7 @@ import type { MenuItem } from "#/components/menu-items.ts";
 import { Menu } from "#/components/menu.tsx";
 import type { InitialMenuItem } from "#/components/menu.tsx";
 import { FEATURE_ROUTE_SPECS } from "#/config/feature-routes.ts";
-import { DESTINATION_GROUPS, DESTINATION_ORDER } from "#/config/navigation.ts";
+import { DESTINATION_GROUPS, DESTINATION_ORDER, PRIVACY_ROUTE } from "#/config/navigation.ts";
 import type { DestinationId } from "#/config/navigation.ts";
 import { SITE_NAME, SITE_SOURCE_URL } from "#/config/site.ts";
 import { playClickSound, playHoverSound } from "#/lib/audio/sounds.ts";
@@ -110,6 +110,7 @@ export function MenuBar() {
         },
         { kind: "separator" },
         { kind: "action", label: "View Source", accessory: "external-link", href: SITE_SOURCE_URL, target: "_blank" },
+        { kind: "action", label: "Privacy", href: PRIVACY_ROUTE, action: () => open(PRIVACY_ROUTE) },
         { kind: "separator" },
         { kind: "action", label: "Sleep", action: sleep },
         { kind: "action", label: "Restart", action: restart },

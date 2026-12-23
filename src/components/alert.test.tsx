@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { createRef } from "react";
 import { expect, test, vi } from "vitest";
 
 import { playErrorSound, playSuccessSound } from "#/lib/audio/sounds.ts";
@@ -76,6 +77,38 @@ test("the primary action receives focus when the alert opens", () => {
     />,
   );
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Discard" }));
+});
+
+test("an alert with the `widgetContainerRef` prop renders the widget's element while closed, and is inert", () => {
+  const widgetContainerRef = createRef<HTMLDivElement>();
+  const { rerender } = render(
+    <Alert {...CONTENT} open={false} widgetContainerRef={widgetContainerRef} primaryAction={PRIMARY_ACTION} />,
+  );
+  const widgetContainer = widgetContainerRef.current;
+  const alert = screen.getByRole("alertdialog", { hidden: true });
+
+  expect(alert.contains(widgetContainer)).toBe(true);
+  expect(alert.hasAttribute("inert")).toBe(true);
+
+  rerender(<Alert {...CONTENT} open widgetContainerRef={widgetContainerRef} primaryAction={PRIMARY_ACTION} />);
+
+  expect(widgetContainerRef.current).toBe(widgetContainer); // Moving or replacing the element would reload the widget.
+  expect(alert.hasAttribute("inert")).toBe(false);
+});
+
+test("an alert with the `widgetContainerRef` prop renders its icon while closed", () => {
+  render(<Alert {...CONTENT} open={false} widgetContainerRef={createRef()} primaryAction={PRIMARY_ACTION} />);
+
+  // The icon's column narrows the widget's element, whose width selects the size of the widget before the alert opens.
+  expect(screen.getByRole("alertdialog", { hidden: true }).querySelector("span[aria-hidden]")).not.toBeNull();
+});
+
+test("the message receives the focus when an alert with the `widgetContainerRef` prop opens", () => {
+  const widgetContainerRef = createRef<HTMLDivElement>();
+
+  render(<Alert {...CONTENT} open widgetContainerRef={widgetContainerRef} primaryAction={PRIMARY_ACTION} />);
+
+  expect(document.activeElement).toBe(screen.getByText(CONTENT.message));
 });
 
 test("the secondary action is rendered before the primary action", () => {

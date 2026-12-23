@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { parseSubmission } from "#/lib/waitlist/membership.ts";
+import { admissionOf } from "#/server/admission.ts";
 import { WAITLIST_RATELIMIT_BINDING } from "#/server/bindings.ts";
 import { readSubmission, responseForRefusedSubmission } from "#/server/endpoint.ts";
 import { recordMembership } from "#/server/waitlist.ts";
@@ -26,6 +27,10 @@ export const Route = createFileRoute("/api/waitlist")({
 
         if (!parsedSubmission.ok) {
           return responseForRefusedSubmission(parsedSubmission);
+        }
+
+        if ((await admissionOf(request, "waitlist")) === "refused") {
+          return new Response(null, { status: 403 });
         }
 
         return new Response(null, { status: MEMBERSHIP_STATUS[await recordMembership(parsedSubmission.value)] });

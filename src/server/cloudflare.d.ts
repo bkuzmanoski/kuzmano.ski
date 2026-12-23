@@ -43,11 +43,28 @@ declare module "cloudflare:workers" {
     limit: (options: { key: string }) => Promise<{ success: boolean }>;
   }
 
+  export interface DurableObjectStub {
+    fetch: (request: Request) => Promise<Response>;
+  }
+
+  export interface DurableObjectNamespace {
+    /** Returns the Durable Object named `name`, which the runtime creates on its first request. */
+    getByName: (name: string) => DurableObjectStub;
+  }
+
+  export interface DurableObjectState {
+    storage: {
+      get: <T>(key: string) => Promise<T | undefined>;
+      put: <T>(key: string, value: T) => Promise<void>;
+    };
+  }
+
   /** Worker bindings, keyed by the names declared in `server/bindings.ts`. */
   /* eslint-disable @typescript-eslint/consistent-type-imports -- A top-level import would make this an invalid module augmentation. */
   export type WorkerEnv = Partial<Record<typeof import("./bindings.ts").ASSETS_BINDING, AssetsBinding>> &
     Partial<Record<typeof import("./bindings.ts").SEND_EMAIL_BINDING, SendEmailBinding>> &
     Partial<Record<import("./bindings.ts").RateLimitBindingName, RateLimitBinding>> &
+    Partial<Record<typeof import("./bindings.ts").UNVERIFIED_SUBMISSIONS_COUNTER_BINDING, DurableObjectNamespace>> &
     Partial<Record<import("./bindings.ts").SecretName, string>>;
   /* eslint-enable @typescript-eslint/consistent-type-imports */
 

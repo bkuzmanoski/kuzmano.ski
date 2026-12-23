@@ -25,7 +25,8 @@ import type { MarkdownTokenCounts } from "./token-count.ts";
 
 vi.mock("#/config/content.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof contentConfig>()),
-  PAGE_SLUGS: ["page-2", "page-1", "draft-page"],
+  DESTINATION_PAGE_SLUGS: ["page-2", "page-1", "draft-page"],
+  SUPPLEMENTARY_PAGE_SLUGS: ["supplementary-page"],
   COLLECTIONS: {
     collection: { title: "Collection", description: "" },
     empty: { title: "Empty", description: "" },
@@ -35,6 +36,7 @@ vi.mock("#/config/content.ts", async (importOriginal) => ({
 const TOKEN_COUNTS: MarkdownTokenCounts = {
   "/page-1.md": 607,
   "/page-2.md": 302,
+  "/supplementary-page.md": 924,
   "/collection/older-entry.md": 145,
   "/collection/newer-entry.md": 98,
 };
@@ -43,6 +45,7 @@ const AUTHORED_CONTENT = authoredContent({
   pages: authoredContentDirectory(PAGES_DIRECTORY_NAME, [
     authoredEntry("page-1"),
     authoredEntry("page-2"),
+    authoredEntry("supplementary-page"),
     authoredEntry("undeclared"),
     draftEntry("draft-page"),
   ]),
@@ -153,7 +156,7 @@ describe("llmsTxtFor", () => {
     expect(whenToUse).toContain(`<${canonicalUrl(FEATURE_ROUTE_SPECS.contact.route)}>`);
   });
 
-  test("lists the pages in the order `PAGE_SLUGS` declares them", () => {
+  test("lists the pages in the order `DESTINATION_PAGE_SLUGS` declares them", () => {
     expect(llmsTxt.indexOf("/page-2.md")).toBeLessThan(llmsTxt.indexOf("/page-1.md"));
   });
 
@@ -181,6 +184,15 @@ describe("llmsTxtFor", () => {
   test("lists the contact page's document under the reserved `Optional` heading", () => {
     const optional = llmsTxt.slice(llmsTxt.indexOf("## Optional"));
     expect(optional).toContain(`[Contact](${SITE_URL}/contact)`);
+  });
+
+  test("lists a supplementary page under the reserved `Optional` heading instead of `Pages`", () => {
+    const optional = llmsTxt.slice(llmsTxt.indexOf("## Optional"));
+
+    expect(optional).toContain(
+      `[supplementary-page](${SITE_URL}/supplementary-page.md): About supplementary-page. (~924 tokens)`,
+    );
+    expect(llmsTxt.split("/supplementary-page.md")).toHaveLength(2);
   });
 
   test("lists the Atom feed under the reserved `Optional` heading", () => {

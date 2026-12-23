@@ -2,12 +2,13 @@ import { useId, useLayoutEffect, useRef } from "react";
 
 import { playErrorSound, playSuccessSound } from "#/lib/audio/sounds.ts";
 import { cx } from "#/lib/class-names.ts";
+import { focusWithTabIndexUntilBlur } from "#/lib/focus.ts";
 import { clientPositionOf, containsPoint } from "#/lib/geometry.ts";
 
 import styles from "./alert.module.css";
 import { Button } from "./button.tsx";
 
-import type { PointerEvent as ReactPointerEvent, Ref } from "react";
+import type { PointerEvent as ReactPointerEvent, Ref, RefObject } from "react";
 
 const CHAR_INFORMATION_ICON = "💁";
 const CHAR_ERROR_ICON = "⯃";
@@ -53,17 +54,24 @@ export function Alert(
     sound?: "error" | "success" | "none";
     label?: string;
     message: string;
+    /**
+     * Receives an element for a third-party widget. The alert then stays rendered while closed, transparent and inert,
+     * so the widget can load and run before the alert opens, and the message gets the focus when it does.
+     */
+    widgetContainerRef?: RefObject<HTMLDivElement | null>;
     primaryAction: AlertAction;
     secondaryAction?: AlertAction;
   },
 ) {
   const messageId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const messageRef = useRef<HTMLParagraphElement>(null);
   const primaryActionRef = useRef<HTMLElement>(null);
 
-  const { variant, sound = "error", label, message, primaryAction, secondaryAction } = props;
+  const { variant, sound = "error", label, message, widgetContainerRef, primaryAction, secondaryAction } = props;
   const modal = props.modal !== false;
   const open = props.modal === false || props.open;
+  const hasWidgetContainer = widgetContainerRef !== undefined;
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -74,7 +82,15 @@ export function Alert(
 
     if (open && !dialog.open) {
       dialog.showModal();
-      primaryActionRef.current?.focus(); // `showModal()` may focus the dialog itself.
+
+      // `showModal()` may focus the dialog itself. Focusing the message lets the Tab key move into the widget next.
+      // Focusing the widget's element instead would make TalkBack present the widget as a single item, whose controls
+      // the user cannot reach.
+      if (hasWidgetContainer && messageRef.current) {
+        focusWithTabIndexUntilBlur(messageRef.current);
+      } else {
+        primaryActionRef.current?.focus();
+      }
 
       if (sound !== "none") {
         (sound === "success" ? playSuccessSound : playErrorSound)();
@@ -82,14 +98,15 @@ export function Alert(
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [modal, open, sound]);
+  }, [modal, open, sound, hasWidgetContainer]);
 
   return (
     <dialog
       ref={dialogRef}
       open={modal ? undefined : open}
       role="alertdialog"
-      className={styles.alert}
+      className={cx(styles.alert, hasWidgetContainer && styles.renderedWhileClosed)}
+      inert={hasWidgetContainer && !open}
       aria-label={label}
       aria-labelledby={label === undefined ? messageId : undefined}
       aria-describedby={label === undefined ? undefined : messageId}
@@ -103,19 +120,23 @@ export function Alert(
         runAction(secondaryAction ?? primaryAction);
       }}
     >
+      {/* Stays rendered beside a widget's element, which would otherwise be wider while the alert is closed. */}
+      {(open || hasWidgetContainer) && (
+        <span className={cx(styles.icon, variant === "information" ? styles.information : styles.error)} aria-hidden>
+          {variant === "information" ? CHAR_INFORMATION_ICON : CHAR_ERROR_ICON}
+        </span>
+      )}
       {open && (
-        <>
-          <span className={cx(styles.icon, variant === "information" ? styles.information : styles.error)} aria-hidden>
-            {variant === "information" ? CHAR_INFORMATION_ICON : CHAR_ERROR_ICON}
-          </span>
-          <p id={messageId} className={styles.message}>
-            {message}
-          </p>
-          <div className={styles.actions}>
-            {secondaryAction && <ActionButton action={secondaryAction} autoFocus={false} />}
-            <ActionButton action={primaryAction} autoFocus={!modal} ref={primaryActionRef as Ref<never>} />
-          </div>
-        </>
+        <p ref={messageRef} id={messageId} className={styles.message}>
+          {message}
+        </p>
+      )}
+      {hasWidgetContainer && <div ref={widgetContainerRef} className={styles.widgetContainer} />}
+      {open && (
+        <div className={styles.actions}>
+          {secondaryAction && <ActionButton action={secondaryAction} autoFocus={false} />}
+          <ActionButton action={primaryAction} autoFocus={!modal} ref={primaryActionRef as Ref<never>} />
+        </div>
       )}
     </dialog>
   );

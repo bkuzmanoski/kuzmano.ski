@@ -6,7 +6,9 @@ import { Button } from "#/components/button.tsx";
 import { InputField } from "#/components/input-field.tsx";
 import { LoadingIndicator } from "#/components/loading-indicator.tsx";
 import { TextInput, TextInputFrame } from "#/components/text-input.tsx";
+import { PRIVACY_ROUTE } from "#/config/navigation.ts";
 import { SITE_URL } from "#/config/site.ts";
+import { ContentLink } from "#/features/content/content-link.tsx";
 import { useRenderedEntry } from "#/lib/content/rendered-entry.ts";
 import { focusAfterClosingAlert } from "#/lib/focus.ts";
 import { useForm } from "#/lib/forms/use-form.ts";
@@ -14,6 +16,7 @@ import { useInputField } from "#/lib/forms/use-input-field.ts";
 import { EMPTY_MEMBERSHIP, WAITLIST_SCHEMA } from "#/lib/waitlist/membership.ts";
 import { fallbackText } from "#/lib/waitlist/render-fallback.ts";
 import { JOIN_FAILED_MESSAGE, useJoinWaitlist } from "#/lib/waitlist/use-join-waitlist.ts";
+import { useSiteTurnstile } from "#/site/turnstile.ts";
 
 import styles from "./waitlist.module.css";
 
@@ -54,9 +57,11 @@ export function Waitlist({
 
   const entryRoute = renderedEntry?.route ?? "";
 
+  const turnstile = useSiteTurnstile("waitlist");
   const waitlistJoin = useJoinWaitlist({
     list,
     source: entryRoute,
+    requestToken: turnstile.requestToken,
     onFailure: (message) => setPrompt({ kind: "failed", message }),
   });
 
@@ -102,11 +107,9 @@ export function Waitlist({
           <h2 id={titleId} className={styles.title}>
             {title}
           </h2>
-          {children !== undefined && (
-            <div className={styles.description} data-content-default-styles="on">
-              {children}
-            </div>
-          )}
+          <div className={styles.description} data-content-default-styles="on">
+            {children} <ContentLink href={PRIVACY_ROUTE}>Privacy.</ContentLink>
+          </div>
         </div>
         <div className={styles.formArea}>
           <form
@@ -165,6 +168,16 @@ export function Waitlist({
         message={prompt?.message ?? ""}
         open={prompt !== null}
         primaryAction={{ label: "OK", onAction: closePrompt }}
+      />
+      <Alert
+        variant="information"
+        message="Verify you are human to join the waitlist."
+        open={turnstile.isInteractionRequired}
+        widgetContainerRef={turnstile.widgetContainerRef}
+        primaryAction={{
+          label: "Cancel",
+          onAction: () => focusAfterClosingAlert(waitlistJoin.cancel, elementFocusedAtJoinRef.current),
+        }}
       />
     </aside>
   );

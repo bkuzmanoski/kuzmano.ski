@@ -1,13 +1,19 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { PRIVACY_ROUTE } from "#/config/navigation.ts";
 import { CHARACTER_COUNT_VISIBLE_FROM } from "#/lib/contact/character-count.ts";
 import { MESSAGE_MAX_LENGTH } from "#/lib/contact/message.ts";
+import type { TokenRequest } from "#/lib/turnstile/request-token.ts";
+import { TURNSTILE_TOKEN_HEADER } from "#/lib/turnstile/token.ts";
 import type { CloseGuard } from "#/lib/window-manager/close-guards.ts";
 import { descriptionTextOf } from "#/test-utils/accessibility.ts";
+import { renderInRouterContext } from "#/test-utils/router-context.tsx";
 
 import { ContactBody, SENDING_MESSAGE } from "./contact-body.tsx";
 
+const fetchMock = vi.fn<typeof fetch>();
+const requestTurnstileToken = vi.hoisted(() => vi.fn<(request: TokenRequest) => Promise<string | null>>());
 const playErrorSound = vi.hoisted(() => vi.fn());
 const playSuccessSound = vi.hoisted(() => vi.fn());
 const playInputScrollSound = vi.hoisted(() => vi.fn());
@@ -23,7 +29,7 @@ vi.mock("#/lib/window-manager/use-close-window.ts", () => ({
     return forceCloseWindow;
   },
 }));
-
+vi.mock("#/lib/turnstile/request-token.ts", () => ({ requestTurnstileToken }));
 vi.mock("#/lib/audio/scroll.ts", async (importOriginal) =>
   (await import("#/test-utils/audio.ts")).audioModuleMock(importOriginal, {
     playInputScrollSound,
@@ -34,25 +40,9 @@ vi.mock("#/lib/audio/sounds.ts", async (importOriginal) =>
   (await import("#/test-utils/audio.ts")).audioModuleMock(importOriginal, { playErrorSound, playSuccessSound }),
 );
 
-const CONTACT_EMAIL_ADDRESS = "inbox@example.com";
-
-const fetchMock = vi.fn<typeof fetch>();
-
 let publishEmailAddress: (response: Response) => void;
 let respondToSendMessage: (response: Response) => void;
 let sendResponse: Promise<Response>;
-
-const emailAddressReads = () => fetchMock.mock.calls.filter(([, request]) => request?.method !== "POST");
-const sendMessageCalls = () => fetchMock.mock.calls.filter(([, request]) => request?.method === "POST");
-
-async function readEmailAddress() {
-  publishEmailAddress(
-    new Response(JSON.stringify({ emailAddress: CONTACT_EMAIL_ADDRESS }), {
-      headers: { "content-type": "application/json" },
-    }),
-  );
-  await waitFor(() => expect(button("Copy to Clipboard").hasAttribute("disabled")).toBe(false));
-}
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
@@ -68,6 +58,9 @@ beforeEach(() => {
 
   fetchMock.mockReset();
   fetchMock.mockImplementation((_input, request) => (request?.method === "POST" ? sendResponse : emailAddressResponse));
+
+  requestTurnstileToken.mockReset();
+  requestTurnstileToken.mockResolvedValue(TOKEN);
 
   playErrorSound.mockClear();
   playSuccessSound.mockClear();
@@ -85,9 +78,61 @@ beforeEach(() => {
   closeGuardRef.current = null;
 });
 
+const CONTACT_EMAIL_ADDRESS = "inbox@example.com";
+const TOKEN = "token";
+
+const tokenHeaderOf = (request: RequestInit | undefined) => new Headers(request?.headers).get(TURNSTILE_TOKEN_HEADER);
+const emailAddressReads = () => fetchMock.mock.calls.filter(([, request]) => request?.method !== "POST");
+const sendMessageCalls = () => fetchMock.mock.calls.filter(([, request]) => request?.method === "POST");
+
+async function readEmailAddress() {
+  await waitFor(() => expect(emailAddressReads()).not.toHaveLength(0));
+  publishEmailAddress(
+    new Response(JSON.stringify({ emailAddress: CONTACT_EMAIL_ADDRESS }), {
+      headers: { "content-type": "application/json" },
+    }),
+  );
+  await waitFor(() => expect(button("Copy to Clipboard").hasAttribute("disabled")).toBe(false));
+}
+
+async function startInteractiveChallenge() {
+  let settle: (token: string | null) => void = () => undefined;
+
+  requestTurnstileToken.mockImplementation(({ signal, onInteractionChange }) =>
+    onInteractionChange
+      ? new Promise((resolve) => {
+          settle = (token) => {
+            onInteractionChange(false);
+            resolve(token);
+          };
+          signal.addEventListener("abort", () => settle(null));
+          onInteractionChange(true);
+        })
+      : Promise.resolve(null),
+  );
+
+  const { unmount } = renderInRouterContext(<ContactBody />);
+
+  compose();
+  button("Send").focus();
+  fireEvent.click(button("Send"));
+  await screen.findByRole("alertdialog", { name: /Verify you are human/ });
+
+  return {
+    unmount,
+    complete: () =>
+      act(async () => {
+        settle(TOKEN);
+        await Promise.resolve();
+      }),
+  };
+}
+
 const input = (label: string) => screen.getByLabelText(label);
 const button = (name: string) => screen.getByRole("button", { name });
 const alertButton = (name: string) => within(screen.getByRole("alertdialog")).getByRole("button", { name });
+const loadingIndicator = () => screen.queryByRole("img", { name: SENDING_MESSAGE });
+const liveRegionsWithText = () => screen.getAllByRole("status").filter((region) => region.textContent !== "");
 
 const fill = (label: string, value: string) => {
   fireEvent.change(input(label), { target: { value } });
@@ -98,16 +143,13 @@ function compose() {
   fill("Message:", "Hello.");
 }
 
-const loadingIndicator = () => screen.queryByRole("img", { name: SENDING_MESSAGE });
-const liveRegionsWithText = () => screen.getAllByRole("status").filter((region) => region.textContent !== "");
-
 async function submit() {
   fireEvent.click(button("Send"));
   await waitFor(() => expect(sendMessageCalls()).not.toHaveLength(0));
 }
 
 test("the `From:` field has the `data-initial-focus` attribute", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   expect(input("From:").hasAttribute("data-initial-focus")).toBe(true); // The window focuses the marked element when it opens (see `window.test.tsx`).
 });
 
@@ -115,7 +157,7 @@ test("the copy button copies the email address that was read", async () => {
   const writeText = vi.fn<(value: string) => Promise<void>>().mockResolvedValue(undefined);
 
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   await readEmailAddress();
   fireEvent.click(button("Copy to Clipboard"));
 
@@ -123,20 +165,21 @@ test("the copy button copies the email address that was read", async () => {
 });
 
 test("reopening the window reuses the email address read earlier in the session", async () => {
-  const { unmount } = render(<ContactBody />);
+  const { unmount } = renderInRouterContext(<ContactBody />);
 
   await readEmailAddress();
+
   expect(emailAddressReads()).toHaveLength(1);
 
   unmount();
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
 
   await waitFor(() => expect(button("Copy to Clipboard").hasAttribute("disabled")).toBe(false));
   expect(emailAddressReads()).toHaveLength(1);
 });
 
 test("a window without a contact email address still sends messages", async () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   compose();
   await submit();
 
@@ -145,12 +188,12 @@ test("a window without a contact email address still sends messages", async () =
 });
 
 test("the message field is a `<textarea>` named by its label", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   expect(input("Message:").tagName).toBe("TEXTAREA");
 });
 
 test("a scroll that follows a caret-moving key does not play the scroll sound", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   const field = input("Message:");
 
   fireEvent.keyDown(field, { key: "ArrowDown" });
@@ -161,7 +204,7 @@ test("a scroll that follows a caret-moving key does not play the scroll sound", 
 });
 
 test("a scroll that does not follow a caret-moving key plays the scroll sound", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   const field = input("Message:");
 
   fireEvent.scroll(field);
@@ -171,7 +214,7 @@ test("a scroll that does not follow a caret-moving key plays the scroll sound", 
 });
 
 test("sending an incomplete message shows an alert and does not submit", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
 
   fireEvent.click(button("Send"));
 
@@ -184,7 +227,7 @@ test("sending an incomplete message shows an alert and does not submit", () => {
 });
 
 test("dismissing a validation alert focuses the first invalid field once the alert has closed", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
 
   fill("From:", "test@example.com");
   fireEvent.click(button("Send"));
@@ -204,7 +247,7 @@ test("dismissing a validation alert focuses the first invalid field once the ale
 });
 
 test("dismissing a validation alert marks the invalid field with its field error and does not show the loading indicator", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
 
   fireEvent.click(button("Send"));
   fireEvent.click(alertButton("OK"));
@@ -216,7 +259,7 @@ test("dismissing a validation alert marks the invalid field with its field error
 });
 
 test("an invalid email address is marked with its field error on blur, which clears when the address is corrected", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
 
   fill("From:", "nope");
 
@@ -234,7 +277,7 @@ test("an invalid email address is marked with its field error on blur, which cle
 });
 
 test("the message character count appears once the remaining characters drop to the visibility threshold", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
 
   fill("Message:", "a".repeat(100));
 
@@ -246,7 +289,7 @@ test("the message character count appears once the remaining characters drop to 
 });
 
 test("a message that exceeds the length limit shows the excess character count and cannot be sent", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
 
   fill("From:", "test@example.com");
   fill("Message:", "a".repeat(MESSAGE_MAX_LENGTH + 5));
@@ -258,13 +301,13 @@ test("a message that exceeds the length limit shows the excess character count a
   expect(sendMessageCalls()).toHaveLength(0);
   expect(
     within(screen.getByRole("alertdialog")).getByText(
-      `Keep the message under ${MESSAGE_MAX_LENGTH.toLocaleString()} characters.`,
+      `Keep your message under ${MESSAGE_MAX_LENGTH.toLocaleString()} characters.`,
     ),
   ).toBeDefined();
 });
 
 test("the message field is described by the character count while the count is visible", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
 
   expect(descriptionTextOf(input("Message:"))).toBeNull();
 
@@ -277,8 +320,23 @@ test("the message field is described by the character count while the count is v
   expect(descriptionTextOf(input("Message:"))).toBe("1 character over the limit");
 });
 
+test("the character count replaces the privacy link while the count is visible", () => {
+  renderInRouterContext(<ContactBody />);
+  const privacyLink = () => screen.queryByRole("link");
+
+  fill("Message:", "a".repeat(MESSAGE_MAX_LENGTH - CHARACTER_COUNT_VISIBLE_FROM - 1));
+
+  expect(privacyLink()?.getAttribute("href")).toBe(PRIVACY_ROUTE);
+  expect(descriptionTextOf(input("Message:"))).toBeNull();
+
+  fill("Message:", "a".repeat(MESSAGE_MAX_LENGTH - CHARACTER_COUNT_VISIBLE_FROM));
+
+  expect(privacyLink()).toBeNull();
+  expect(descriptionTextOf(input("Message:"))).not.toBeNull();
+});
+
 test("the message field is described by its field error and then the character count", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
 
   fill("From:", "test@example.com");
   fill("Message:", "a".repeat(MESSAGE_MAX_LENGTH + 1));
@@ -286,12 +344,12 @@ test("the message field is described by its field error and then the character c
   fireEvent.click(alertButton("OK"));
 
   expect(descriptionTextOf(input("Message:"))).toBe(
-    `Keep the message under ${MESSAGE_MAX_LENGTH.toLocaleString()} characters. 1 character over the limit`,
+    `Keep your message under ${MESSAGE_MAX_LENGTH.toLocaleString()} characters. 1 character over the limit`,
   );
 });
 
 test("the message character count's status changes only when the count crosses the visibility threshold or the limit", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   fill("Message:", "a".repeat(100));
 
   expect(liveRegionsWithText()).toEqual([]);
@@ -310,7 +368,7 @@ test("the message character count's status changes only when the count crosses t
 });
 
 test("the `To:` row shows the email address as text rather than in a form field", async () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   await readEmailAddress();
 
   expect(screen.getByText(CONTACT_EMAIL_ADDRESS).closest("input, textarea, label")).toBeNull();
@@ -318,9 +376,8 @@ test("the `To:` row shows the email address as text rather than in a form field"
 });
 
 test("a successful submission shows a confirmation, plays the message sent sound, and clears the form", async () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   compose();
-
   await submit();
 
   const body = sendMessageCalls()[0]![1]!.body as string;
@@ -341,7 +398,7 @@ test("a successful submission shows a confirmation, plays the message sent sound
 });
 
 test("dismissing the sent confirmation closes the window", async () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   compose();
   await submit();
   await screen.findByRole("alertdialog");
@@ -353,7 +410,7 @@ test("dismissing the sent confirmation closes the window", async () => {
 });
 
 test("a failed submission shows an error and preserves the message", async () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   await readEmailAddress();
 
   respondToSendMessage(new Response(null, { status: 502 }));
@@ -363,7 +420,7 @@ test("a failed submission shows an error and preserves the message", async () =>
 
   expect(
     await screen.findByText(
-      `The message couldn’t be sent. Try again, or write directly instead. You can write directly to ${CONTACT_EMAIL_ADDRESS} instead.`,
+      `Your message couldn’t be sent. Try again, or write directly instead. You can write directly to ${CONTACT_EMAIL_ADDRESS} instead.`,
     ),
   ).toBeDefined();
   expect(playErrorSound).toHaveBeenCalledOnce();
@@ -372,12 +429,11 @@ test("a failed submission shows an error and preserves the message", async () =>
 });
 
 test("dismissing a failed submission's alert returns the focus to the field that submitted the form", async () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   respondToSendMessage(new Response(null, { status: 502 }));
   compose();
   input("From:").focus();
   fireEvent.submit(input("From:").closest("form")!);
-
   await screen.findByRole("alertdialog");
   fireEvent.click(alertButton("OK"));
 
@@ -391,7 +447,7 @@ function startPendingSubmission() {
     resolveRequest = resolve;
   });
 
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   compose();
   fireEvent.click(button("Send"));
 
@@ -419,6 +475,61 @@ test("a pending submission covers the form and announces its progress", async ()
   expect(input("Message:").closest("[inert]")).toBeNull();
 });
 
+test("a message is sent with a token of its own", async () => {
+  renderInRouterContext(<ContactBody />);
+  compose();
+  await submit();
+
+  expect(requestTurnstileToken).toHaveBeenCalledTimes(2); // The first token is for the contact email address.
+  expect(tokenHeaderOf(sendMessageCalls()[0]![1])).toBe(TOKEN);
+});
+
+test("a message is sent without a token when Turnstile does not provide one", async () => {
+  requestTurnstileToken.mockResolvedValue(null);
+  renderInRouterContext(<ContactBody />);
+  compose();
+  await submit();
+
+  expect(tokenHeaderOf(sendMessageCalls()[0]![1])).toBeNull();
+  expect(await screen.findByText("Message sent!")).toBeDefined();
+});
+
+test("a challenge that requires interaction opens an alert, and the message is sent once the challenge completes", async () => {
+  const { complete } = await startInteractiveChallenge();
+
+  expect(sendMessageCalls()).toHaveLength(0);
+
+  await complete();
+
+  expect(await screen.findByText("Message sent!")).toBeDefined();
+  expect(screen.queryByRole("alertdialog", { name: /Verify you are human/ })).toBeNull();
+  expect(tokenHeaderOf(sendMessageCalls()[0]![1])).toBe(TOKEN);
+});
+
+test("canceling a challenge does not send the message, and returns the focus to the button that submitted the form", async () => {
+  await startInteractiveChallenge();
+  fireEvent.click(alertButton("Cancel"));
+
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(document.activeElement).toBe(button("Send"));
+  expect((input("Message:") as HTMLTextAreaElement).value).toBe("Hello.");
+  expect(loadingIndicator()).toBeNull();
+
+  await act(() => Promise.resolve()); // The challenge settles after it is canceled.
+
+  expect(sendMessageCalls()).toHaveLength(0);
+  expect(playSuccessSound).not.toHaveBeenCalled();
+});
+
+test("unmounting during a challenge does not send the message", async () => {
+  const { unmount } = await startInteractiveChallenge();
+
+  unmount();
+  await act(() => Promise.resolve()); // The challenge settles after the form unmounts.
+
+  expect(sendMessageCalls()).toHaveLength(0);
+});
+
 test("canceling during submission aborts the request and ignores its result", async () => {
   const { resolveRequest } = startPendingSubmission();
 
@@ -442,7 +553,7 @@ test("canceling during submission aborts the request and ignores its result", as
 });
 
 test("discarding an entered message shows a confirmation alert and preserves the message when canceled", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   compose();
 
   fireEvent.click(button("Discard"));
@@ -458,9 +569,8 @@ test("discarding an entered message shows a confirmation alert and preserves the
 });
 
 test("confirming a discard closes the window", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   compose();
-
   fireEvent.click(button("Discard"));
   fireEvent.click(alertButton("Discard"));
 
@@ -469,8 +579,7 @@ test("confirming a discard closes the window", () => {
 });
 
 test("discarding an empty message closes the window without showing a confirmation alert", () => {
-  render(<ContactBody />);
-
+  renderInRouterContext(<ContactBody />);
   fireEvent.click(button("Cancel"));
 
   expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -479,7 +588,7 @@ test("discarding an empty message closes the window without showing a confirmati
 });
 
 test("the close guard allows an empty form to close and blocks a form with content", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
 
   expect(closeGuardRef.current?.()).toBe(false);
 
@@ -491,7 +600,7 @@ test("the close guard allows an empty form to close and blocks a form with conte
 });
 
 test("confirming a guarded close closes the window", () => {
-  render(<ContactBody />);
+  renderInRouterContext(<ContactBody />);
   compose();
   act(() => {
     closeGuardRef.current?.();

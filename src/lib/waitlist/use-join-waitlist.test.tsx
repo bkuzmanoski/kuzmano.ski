@@ -7,6 +7,7 @@ import { playSuccessSound } from "../audio/sounds.ts";
 
 import { useJoinWaitlist } from "./use-join-waitlist.ts";
 
+import type { RequestToken } from "../turnstile/use-turnstile.ts";
 import type { WaitlistFields } from "./membership.ts";
 import type { WaitlistJoin } from "./use-join-waitlist.ts";
 
@@ -19,12 +20,15 @@ const LIST = "List";
 const SOURCE = "/collection/entry";
 
 const fetchMock = vi.fn<typeof fetch>();
+const requestToken = vi.fn<RequestToken>();
 const onFailure = vi.fn<(message: string) => void>();
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
   respondWith(fetchMock, 204);
+  requestToken.mockReset();
+  requestToken.mockResolvedValue("token");
   onFailure.mockReset();
   vi.mocked(playSuccessSound).mockClear();
 });
@@ -33,11 +37,11 @@ function renderWaitlist({ list = LIST, source = SOURCE } = {}) {
   let waitlistJoin!: WaitlistJoin;
 
   function Harness() {
-    waitlistJoin = useJoinWaitlist({ list, source, onFailure });
+    waitlistJoin = useJoinWaitlist({ list, source, requestToken, onFailure });
     return null;
   }
 
-  render(<Harness />);
+  const { unmount } = render(<Harness />);
 
   const start = (fields: Partial<WaitlistFields> = {}) => waitlistJoin.join({ emailAddress: EMAIL_ADDRESS, ...fields });
 
@@ -45,6 +49,8 @@ function renderWaitlist({ list = LIST, source = SOURCE } = {}) {
     get state() {
       return waitlistJoin.state;
     },
+    cancel: () => waitlistJoin.cancel(),
+    unmount,
     start, // Left for the caller to await, for a test that reads the state mid-flight.
     join: (fields: Partial<WaitlistFields> = {}) =>
       act(async () => {
@@ -105,6 +111,79 @@ test("the state remains `joining` until the request settles", async () => {
   expect(waitlist.state).toBe("joined");
 });
 
+function startAwaitingToken(waitlist: ReturnType<typeof renderWaitlist>) {
+  let provideToken: (token: string | null) => void = () => undefined;
+  let joined!: Promise<void>;
+
+  requestToken.mockReturnValue(
+    new Promise((resolve) => {
+      provideToken = resolve;
+    }),
+  );
+  act(() => {
+    joined = waitlist.start();
+  });
+
+  return (token: string | null) =>
+    act(async () => {
+      provideToken(token);
+      await joined;
+    });
+}
+
+test("canceling a submission returns the state to `idle` and does not send a request", async () => {
+  const waitlist = renderWaitlist();
+  const provideToken = startAwaitingToken(waitlist);
+
+  act(() => waitlist.cancel());
+  expect(waitlist.state).toBe("idle");
+
+  await provideToken("token");
+
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(waitlist.state).toBe("idle");
+  expect(onFailure).not.toHaveBeenCalled();
+});
+
+test("unmounting during a challenge does not send a request", async () => {
+  const waitlist = renderWaitlist();
+  const provideToken = startAwaitingToken(waitlist);
+
+  waitlist.unmount();
+  await provideToken(null);
+
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(playSuccessSound).not.toHaveBeenCalled();
+});
+
+test("unmounting during a request aborts it and ignores its result", async () => {
+  let release: (response: Response) => void = () => undefined;
+
+  fetchMock.mockReturnValue(
+    new Promise<Response>((resolve) => {
+      release = resolve;
+    }),
+  );
+
+  const waitlist = renderWaitlist();
+
+  let joined!: Promise<void>;
+
+  await act(async () => {
+    joined = waitlist.start();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  });
+
+  waitlist.unmount();
+
+  expect(fetchMock.mock.calls[0]![1]?.signal?.aborted).toBe(true);
+
+  release(new Response(null, { status: 204 }));
+  await joined;
+
+  expect(playSuccessSound).not.toHaveBeenCalled();
+});
+
 test("a failed submission returns the state to `idle` and reports the failure message", async () => {
   respondWith(fetchMock, 502);
 
@@ -113,7 +192,7 @@ test("a failed submission returns the state to `idle` and reports the failure me
   await waitlist.join();
 
   expect(waitlist.state).toBe("idle");
-  expect(onFailure).toHaveBeenCalledWith(expect.stringMatching(/couldn’t be joined/));
+  expect(onFailure).toHaveBeenCalledWith(expect.stringMatching(/couldn’t be added to the list/));
 });
 
 test("an invalid submission reports its field error", async () => {
@@ -133,5 +212,5 @@ test("an invalid submission without a field error reports the default message", 
 
   await waitlist.join();
 
-  expect(onFailure).toHaveBeenCalledWith(expect.stringMatching(/couldn’t be joined/));
+  expect(onFailure).toHaveBeenCalledWith(expect.stringMatching(/couldn’t be added to the list/));
 });

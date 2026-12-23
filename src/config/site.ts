@@ -33,6 +33,9 @@ export const OPEN_GRAPH_IMAGE = "/logo512.png";
 export const CONTENT_SIGNAL = "ai-train=no, search=yes, ai-input=yes";
 export const NOT_FOUND_DOCUMENT_TITLE = "Page not found (404)";
 
+// Bot protection
+export const TURNSTILE_SITE_KEY = "0x4AAAAAAG7iQ3j5XqAdKQii"; // Public. The matching secret key is a Worker secret (see `/README.md`).
+
 // Feeds
 export const FEED_MAX_ENTRIES = 20;
 export const FEED_ICON = "/logo192.png";

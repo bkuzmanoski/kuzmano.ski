@@ -159,4 +159,6 @@ const worker: WorkerEntry = {
   fetch: async (request, env) => declaringContentSignal(await respondTo(request, env)),
 };
 
+export { DailyCounter } from "#/server/daily-counter.ts"; // The runtime creates the Durable Object from this export (see `exports` in `/wrangler.jsonc`).
+
 export default worker;

@@ -10,6 +10,7 @@
   align-content: start;
 
   width: min(512px, calc(100% - 2 * var(--layout-window-layer-padding)));
+  max-width: none; /* Overrides the browser's `dialog:modal` cap so modal, closed, and non-modal alerts share `width`. */
   padding: 24px;
   padding-inline-start: 36px;
   border: 1px solid var(--color-border);
@@ -21,14 +22,24 @@
   outline: 2px solid var(--color-border);
   outline-offset: -5px;
 
-  animation: reveal-alert 250ms steps(10, jump-start) both;
-
   &::backdrop {
     background: var(--color-scrim);
   }
 
+  &[open] {
+    animation: reveal-alert 250ms steps(10, jump-start) both;
+  }
+
   &:not([open]) {
     display: none; /* The grid declaration above overrides the browser's closed-dialog rule. */
+  }
+
+  /* Some widgets do not run inside `display: none` (e.g., Turnstile in Firefox asks the user to interact instead of
+   * passing silently). */
+  &.renderedWhileClosed:not([open]) {
+    pointer-events: none;
+    display: grid;
+    opacity: 0;
   }
 
   &:not(:modal) {
@@ -58,6 +69,14 @@
     flex-direction: column;
     gap: 8px;
     margin-right: 12px;
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  & .widgetContainer {
+    grid-column: 2;
   }
 
   & .actions {

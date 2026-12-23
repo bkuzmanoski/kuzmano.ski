@@ -1,12 +1,15 @@
 import { API_ROUTES } from "#/api-routes.ts";
 
 import { postSubmission } from "../forms/client.ts";
+import { turnstileTokenHeaders } from "../turnstile/token.ts";
 
 import type { InvalidResult } from "../forms/client.ts";
 import type { Membership, WaitlistFields } from "./membership.ts";
 
-const TOO_MANY_LISTS = "You’ve tried to join too many lists. Try again later.";
-const UNAVAILABLE = "The waitlist couldn’t be joined. Try again later.";
+const UNVERIFIED_MESSAGE =
+  "You couldn’t be added to the list because verification failed. Turn off any content blockers and try again, or wait until tomorrow.";
+const RATE_LIMITED_MESSAGE = "You’ve tried to join too many lists. Try again later.";
+const UNAVAILABLE_MESSAGE = "You couldn’t be added to the list. Try again later.";
 
 export type JoinResult =
   | { status: "joined" }
@@ -14,10 +17,15 @@ export type JoinResult =
   | { status: "failed"; message: string };
 
 /** Records a membership. A repeat join succeeds without adding a second row. */
-export async function joinWaitlist(submission: Membership, signal?: AbortSignal): Promise<JoinResult> {
+export async function joinWaitlist(
+  submission: Membership,
+  turnstileToken: string | null,
+  signal?: AbortSignal,
+): Promise<JoinResult> {
   const outcome = await postSubmission<WaitlistFields>(API_ROUTES.waitlist, submission, {
-    messages: { 429: TOO_MANY_LISTS },
-    fallbackMessage: UNAVAILABLE, // Notion unavailability returns 502; the fallback already tells users to try again later.
+    headers: turnstileTokenHeaders(turnstileToken),
+    messages: { 403: UNVERIFIED_MESSAGE, 429: RATE_LIMITED_MESSAGE },
+    fallbackMessage: UNAVAILABLE_MESSAGE, // Notion unavailability returns 502; the fallback already tells users to try again later.
     signal,
   });
 

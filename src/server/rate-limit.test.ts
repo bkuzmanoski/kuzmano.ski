@@ -14,6 +14,7 @@ const rateLimit = vi.fn<NonNullable<WorkerEnv["SEND_EMAIL_RATELIMIT"]>["limit"]>
 beforeEach(() => {
   rateLimit.mockReset();
   env.current = { [SEND_EMAIL_RATELIMIT_BINDING]: { limit: rateLimit } };
+  vi.spyOn(console, "error").mockReturnValue();
 });
 
 describe("isWithinRateLimit", () => {
@@ -37,11 +38,13 @@ describe("isWithinRateLimit", () => {
   });
 
   test.each([
-    ["there is no binding", () => (env.current = {})],
-    ["the environment is unreachable", () => (env.current = null)],
-    ["the binding itself throws", () => rateLimit.mockRejectedValue(new Error("Unavailable."))],
-  ])("returns `true` when %s", async (_label, arrange) => {
+    ["there is no binding", "rate_limit_binding_missing", () => (env.current = {})],
+    ["the environment is unreachable", "rate_limit_binding_missing", () => (env.current = null)],
+    ["the binding itself throws", "rate_limit_failed", () => rateLimit.mockRejectedValue(new Error("Unavailable."))],
+  ])("returns `true` and logs the failure when %s", async (_label, event, arrange) => {
     arrange();
+
     await expect(isWithinRateLimit(SEND_EMAIL_RATELIMIT_BINDING, "203.0.113.1")).resolves.toBe(true);
+    expect(console.error).toHaveBeenCalledWith(expect.objectContaining({ event }));
   });
 });

@@ -2,13 +2,6 @@ import type * as cloudflareWorkers from "cloudflare:workers";
 
 let devEnv: Promise<cloudflareWorkers.WorkerEnv> | null = null;
 
-async function proxiedEnv(): Promise<cloudflareWorkers.WorkerEnv> {
-  const { getPlatformProxy } = await import("wrangler");
-  const { env } = await getPlatformProxy<cloudflareWorkers.WorkerEnv>();
-
-  return env;
-}
-
 // Dynamically imports `cloudflare:workers`, returning `null` outside Workers (`vite dev` runs in Node where that
 // specifier does not resolve).
 async function workersModule(): Promise<typeof cloudflareWorkers | null> {
@@ -35,10 +28,12 @@ export async function workerEnv(): Promise<cloudflareWorkers.WorkerEnv> {
     throw new Error("`cloudflare:workers` is not available outside of Workers.");
   }
 
-  return (devEnv ??= proxiedEnv().catch((error: unknown) => {
-    devEnv = null;
-    throw error;
-  }));
+  return (devEnv ??= import("./dev-env.ts")
+    .then(({ proxiedEnv }) => proxiedEnv())
+    .catch((error: unknown) => {
+      devEnv = null;
+      throw error;
+    }));
 }
 
 /**

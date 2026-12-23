@@ -7,7 +7,9 @@ import { InputField, StaticField } from "#/components/input-field.tsx";
 import { LoadingIndicator } from "#/components/loading-indicator.tsx";
 import { Scrollbar } from "#/components/scrollbar.tsx";
 import { TextArea, TextInput } from "#/components/text-input.tsx";
+import { PRIVACY_ROUTE } from "#/config/navigation.ts";
 import { AUTHOR_NAME, DOCUMENT_LANGUAGE, SITE_LOCALE } from "#/config/site.ts";
+import { ContentLink } from "#/features/content/content-link.tsx";
 import { useInputScrollSound } from "#/lib/audio/use-input-scroll-sound.ts";
 import { cx } from "#/lib/class-names.ts";
 import {
@@ -29,6 +31,7 @@ import { useScrollMetrics } from "#/lib/hooks/use-scroll-metrics.ts";
 import { useLocale } from "#/lib/locale/use-locale.ts";
 import { mergeHandlers } from "#/lib/merge-handlers.ts";
 import { useCloseGuard, useCloseWindow } from "#/lib/window-manager/use-close-window.ts";
+import { useSiteTurnstile } from "#/site/turnstile.ts";
 
 import styles from "./contact-body.module.css";
 
@@ -40,7 +43,8 @@ const SCREEN_READER_NUMBER_FORMAT = new Intl.NumberFormat(DOCUMENT_LANGUAGE);
 
 export function ContactBody() {
   const form = useForm({ initialValues: EMPTY_MESSAGE, schema: CONTACT_SCHEMA });
-  const contactEmailAddress = useContactEmailAddress();
+  const turnstile = useSiteTurnstile("contact");
+  const contactEmailAddress = useContactEmailAddress(turnstile.requestToken);
   const characterCountId = useId();
   const characterCount = MESSAGE_MAX_LENGTH - form.values.message.length;
   const isCharacterCountVisible = characterCount <= CHARACTER_COUNT_VISIBLE_FROM;
@@ -58,6 +62,7 @@ export function ContactBody() {
   const visibleNumberFormat = new Intl.NumberFormat(useLocale(SITE_LOCALE));
 
   const messageSend = useSendMessage({
+    requestToken: turnstile.requestToken,
     onSent: () => {
       form.reset();
       setPrompt({ kind: "sent" });
@@ -184,16 +189,18 @@ export function ContactBody() {
           </InputField>
         </div>
         <div className={styles.actions}>
-          <span id={characterCountId} className={styles.characterCount}>
-            {isCharacterCountVisible && (
-              <>
-                <span aria-hidden>{visibleNumberFormat.format(characterCount)}</span>
-                <span className={styles.hidden}>
-                  {characterCountDescription(characterCount, SCREEN_READER_NUMBER_FORMAT)}
-                </span>
-              </>
-            )}
-          </span>
+          {isCharacterCountVisible ? (
+            <span id={characterCountId} className={cx(styles.characterCount, characterCount < 0 && styles.overLimit)}>
+              <span aria-hidden>{visibleNumberFormat.format(characterCount)}</span>
+              <span className={styles.hidden}>
+                {characterCountDescription(characterCount, SCREEN_READER_NUMBER_FORMAT)}
+              </span>
+            </span>
+          ) : (
+            <ContentLink href={PRIVACY_ROUTE} className={styles.privacyLink}>
+              Privacy
+            </ContentLink>
+          )}
           <span className={styles.hidden} role="status">
             {characterCountStatus(characterCount, SCREEN_READER_NUMBER_FORMAT)}
           </span>
@@ -218,6 +225,16 @@ export function ContactBody() {
         secondaryAction={
           promptAlert.secondaryLabel ? { label: promptAlert.secondaryLabel, onAction: closePrompt } : undefined
         }
+      />
+      <Alert
+        variant="information"
+        message="Verify you are human to send your message."
+        open={turnstile.isInteractionRequired && prompt === null}
+        widgetContainerRef={turnstile.widgetContainerRef}
+        primaryAction={{
+          label: "Cancel",
+          onAction: () => focusAfterClosingAlert(messageSend.cancel, elementFocusedAtSendRef.current),
+        }}
       />
     </>
   );

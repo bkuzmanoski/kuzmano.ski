@@ -9,12 +9,16 @@ import { isRecord } from "#/lib/guards.ts";
 import {
   ASSETS_BINDING,
   ASSETS_SECTION,
+  DURABLE_OBJECTS_SECTION,
+  EXPORTS_SECTION,
   RATE_LIMIT_BINDINGS,
   RATE_LIMIT_SECTION,
   SECRET_BINDINGS,
   SEND_EMAIL_BINDING,
   SEND_EMAIL_SECTION,
+  UNVERIFIED_SUBMISSIONS_COUNTER_BINDING,
 } from "./bindings.ts";
+import { DailyCounter } from "./daily-counter.ts";
 
 const REGEXP_SPECIAL_CHARACTERS = /[-/\\^$*+?.()|[\]{}]/g;
 
@@ -103,6 +107,16 @@ describe.each([
 
 test("the send email binding does not pin a destination email address", () => {
   expect(declaredIn(SEND_EMAIL_SECTION)[0] ?? {}).not.toHaveProperty("destination_address");
+});
+
+test("`wrangler.jsonc` binds the unverified submissions counter to a Durable Object class with SQLite storage", () => {
+  const durableObjects = isRecord(wranglerConfig) ? wranglerConfig[DURABLE_OBJECTS_SECTION] : undefined;
+  const workerExports = isRecord(wranglerConfig) ? wranglerConfig[EXPORTS_SECTION] : undefined;
+
+  expect(durableObjects).toEqual({
+    bindings: [{ name: UNVERIFIED_SUBMISSIONS_COUNTER_BINDING, class_name: DailyCounter.name }],
+  });
+  expect(workerExports).toEqual({ [DailyCounter.name]: { type: "durable-object", storage: "sqlite" } });
 });
 
 test.each(SECRET_BINDINGS)("%s is not declared in `wrangler.jsonc` as a binding or a plain-text variable", (name) => {

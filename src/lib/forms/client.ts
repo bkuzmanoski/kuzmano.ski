@@ -30,6 +30,7 @@ export type SubmissionOutcome<TFields> =
   { status: "accepted" } | InvalidResult<TFields> | { status: "failed"; message: string };
 
 interface PostOptions {
+  headers?: Record<string, string>;
   /** Error messages for form-handled HTTP error responses, keyed by status code. */
   messages?: Record<number, string>;
   /** Fallback error message when no response arrives or its status is not in `messages`. */
@@ -47,14 +48,14 @@ interface PostOptions {
 export async function postSubmission<TFields>(
   endpoint: string,
   submission: unknown,
-  { messages = {}, fallbackMessage, signal }: PostOptions,
+  { headers, messages = {}, fallbackMessage, signal }: PostOptions,
 ): Promise<SubmissionOutcome<TFields>> {
   let response: Response;
 
   try {
     response = await fetch(endpoint, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(submission),
       signal,
     });

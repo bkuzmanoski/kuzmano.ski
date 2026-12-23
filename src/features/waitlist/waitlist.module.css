@@ -22,12 +22,18 @@
   }
 
   & .description {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-
     font: var(--content-body-font-body-small);
     color: var(--color-foreground-secondary);
+    text-wrap: pretty;
+
+    & > :not(:last-child) {
+      margin-block-end: 8px;
+    }
+
+    /* The link to the privacy page, which is the last child, continues the last line of the paragraph before it. */
+    & > p:nth-last-child(2) {
+      display: inline;
+    }
   }
 
   & .form {

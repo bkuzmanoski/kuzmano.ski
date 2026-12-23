@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import { DESTINATION_ORDER } from "#/config/navigation.ts";
 import type { DestinationId } from "#/config/navigation.ts";
 import { AUTHOR_NAME, SITE_DESCRIPTION } from "#/config/site.ts";
-import { DESTINATIONS } from "#/site/navigation.ts";
+import { DESTINATIONS, SUPPLEMENTARY_PAGES } from "#/site/navigation.ts";
 import type * as navigationModule from "#/site/navigation.ts";
 import { renderInRouterContext } from "#/test-utils/router-context.tsx";
 
@@ -14,13 +14,14 @@ import { SiteIndex } from "./site-index.tsx";
 vi.mock("#/site/navigation.ts", async (importOriginal) => {
   const { DESTINATION_ORDER: order } = await import("#/config/navigation.ts");
   const { SITE_DESCRIPTION: siteDescription } = await import("#/config/site.ts");
-  const { DESTINATIONS: destinations } = await importOriginal<typeof navigationModule>();
+  const navigation = await importOriginal<typeof navigationModule>();
 
   return {
+    ...navigation,
     DESTINATIONS: Object.fromEntries(
       order.map((id, index) => [
         id,
-        { ...destinations[id], description: [siteDescription, ""][index] ?? `A description of ${id}.` },
+        { ...navigation.DESTINATIONS[id], description: [siteDescription, ""][index] ?? `A description of ${id}.` },
       ]),
     ),
   };
@@ -37,13 +38,14 @@ const linkItemTextOf = (siteIndex: Element, route: string) =>
 
 const renderSiteIndexAt = (path: string) => renderInRouterContext(<SiteIndex />, path).container.firstElementChild!;
 
-test("the site index has the `inert` attribute and links to the route of every destination", () => {
+test("the site index has the `inert` attribute and links to the route of every destination and supplementary page", () => {
   const siteIndex = renderSiteIndexAt("/page");
 
   expect(siteIndex.hasAttribute("inert")).toBe(true);
-  expect([...siteIndex.querySelectorAll("nav a")].map((link) => link.getAttribute("href"))).toEqual(
-    DESTINATION_ORDER.map((id) => DESTINATIONS[id].route),
-  );
+  expect([...siteIndex.querySelectorAll("nav a")].map((link) => link.getAttribute("href"))).toEqual([
+    ...DESTINATION_ORDER.map((id) => DESTINATIONS[id].route),
+    ...SUPPLEMENTARY_PAGES.map((page) => page.route),
+  ]);
 });
 
 test("at the root path, the site index renders the author's name as the `<h1>`, followed by the site description", () => {

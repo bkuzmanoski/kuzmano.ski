@@ -18,7 +18,8 @@ export const IMAGE_CHILDREN_COMPONENT_NAMES: ReadonlySet<string> = new Set(
 );
 
 const IMAGE_ELEMENT_NAMES = new Set(["img", "picture"]);
-const EXPECTED_CHILDREN = "Expected one or more images, authored in Markdown or as `<img>` or `<picture>` elements.";
+const EXPECTED_CHILDREN_MESSAGE =
+  "Expected one or more images, authored in Markdown or as `<img>` or `<picture>` elements.";
 
 const isImage = (node: ContentNode) =>
   (node.type === "element" || isJsxElement(node)) && IMAGE_ELEMENT_NAMES.has(elementNameOf(node) ?? "");
@@ -58,12 +59,14 @@ export function rehypeImageChildren() {
 
       if (nonImageChild) {
         throw new Error(
-          `${quotedEntryPathOf(file)} renders ${component} with ${describedChild(nonImageChild)}. ${EXPECTED_CHILDREN}`,
+          `${quotedEntryPathOf(file)} renders ${component} with ${describedChild(nonImageChild)}. ${EXPECTED_CHILDREN_MESSAGE}`,
         );
       }
 
       if (children.length === 0) {
-        throw new Error(`${quotedEntryPathOf(file)} renders ${component} without an image. ${EXPECTED_CHILDREN}`);
+        throw new Error(
+          `${quotedEntryPathOf(file)} renders ${component} without an image. ${EXPECTED_CHILDREN_MESSAGE}`,
+        );
       }
     });
   };

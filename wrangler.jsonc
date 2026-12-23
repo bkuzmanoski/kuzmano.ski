@@ -52,6 +52,17 @@
       "simple": { "limit": 5, "period": 60 }
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "UNVERIFIED_SUBMISSIONS_COUNTER",
+        "class_name": "DailyCounter"
+      }
+    ]
+  },
+  "exports": {
+    "DailyCounter": { "type": "durable-object", "storage": "sqlite" }
+  },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1

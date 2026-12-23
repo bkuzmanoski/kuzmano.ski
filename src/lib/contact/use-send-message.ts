@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { firstMessage } from "../forms/client.ts";
 
 import { SEND_FAILED_MESSAGE, sendMessage } from "./client.ts";
 
+import type { RequestToken } from "../turnstile/use-turnstile.ts";
 import type { ContactFields } from "./message.ts";
 
 export interface SendFailure {
@@ -19,24 +20,35 @@ export interface MessageSend {
 }
 
 export function useSendMessage({
+  requestToken,
   onSent,
   onFailure,
 }: {
+  requestToken: RequestToken;
   onSent: () => void;
   onFailure: (failure: SendFailure) => void;
 }): MessageSend {
   const [isSending, setIsSending] = useState(false);
   const sendAttemptRef = useRef<AbortController | null>(null);
 
+  useEffect(() => () => sendAttemptRef.current?.abort(), []);
+
   async function send(fields: ContactFields) {
     const sendController = new AbortController();
+    const isAborted = () => sendController.signal.aborted;
 
     sendAttemptRef.current = sendController;
     setIsSending(true);
 
-    const sendResult = await sendMessage(fields, sendController.signal);
+    const turnstileToken = await requestToken({ signal: sendController.signal });
 
-    if (sendController.signal.aborted) {
+    if (isAborted()) {
+      return;
+    }
+
+    const sendResult = await sendMessage(fields, turnstileToken, sendController.signal);
+
+    if (isAborted()) {
       return;
     }
 

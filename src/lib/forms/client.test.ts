@@ -7,7 +7,7 @@ interface Fields {
   message: string;
 }
 
-const FALLBACK_MESSAGE = "The message couldn’t be sent.";
+const FALLBACK_MESSAGE = "Your message couldn’t be sent.";
 
 describe("invalidResult", () => {
   test("the field errors returned by the endpoint are preserved", () => {
